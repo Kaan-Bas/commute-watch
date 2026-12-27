@@ -1,0 +1,10 @@
+server:
+  port: 0
+
+spring:
+  datasource:
+    url: ${test.database.url}
+    username: ${test.database.username}
+    password: ${test.database.password}
+  main:
+    banner-mode: "off"

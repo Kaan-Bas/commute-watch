@@ -1,0 +1,5 @@
+spring:
+  config:
+    import: optional:file:.env[.properties]
+
+POSTGRES_HOST: 127.0.0.1
