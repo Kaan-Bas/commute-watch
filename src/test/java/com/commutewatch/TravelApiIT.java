@@ -214,6 +214,173 @@ class TravelApiIT {
         assertEquals("UNKNOWN_STATION", problem(TRIPS.replace("to=UT", "to=ZZZZZZ"), 404).get("code").asString());
     }
 
+    @Test
+    void authenticatesAndRotatesSessionAndCsrfWithoutAcceptingRoleInput() throws Exception {
+        try (var user = new ApiSession(baseUrl)) {
+            user.send("GET", "/users/me", "", 401);
+            user.send("GET", "/commutes", "", 401);
+            user.send("POST", "/auth/register", user.registration(), 403);
+            user.send("POST", "/auth/login", user.login(), 403);
+            user.token();
+            var registered = user.send("POST", "/auth/register", user.registration(), 201);
+            assertEquals("USER", registered.get("role").asString());
+            assertEquals(user.email, registered.get("email").asString());
+            user.send("POST", "/auth/register", user.registration().replace(user.email.toUpperCase(), user.email), 409);
+            user.send("POST", "/auth/login", user.login().replace(user.password, UUID.randomUUID().toString()), 401);
+            String before = user.sessionId();
+            user.send("POST", "/auth/login", user.login(), 204);
+            assertFalse(before.equals(user.sessionId()));
+            user.send("POST", "/auth/logout", "", 403);
+            user.token();
+            var me = user.send("GET", "/users/me", "", 200);
+            assertEquals(registered.get("id"), me.get("id"));
+            user.send("PATCH", "/users/me", "{\"firstName\":\"  \"}", 400);
+            var updated = user.send("PATCH", "/users/me", """
+                    {"firstName":"Lina","role":"ADMIN","email":" New-%s "}
+                    """.formatted(user.email), 200);
+            assertEquals("Lina", updated.get("firstName").asString());
+            assertEquals("USER", updated.get("role").asString());
+            assertEquals("new-" + user.email, updated.get("email").asString());
+            user.send("POST", "/auth/logout", "", 204);
+            user.send("GET", "/users/me", "", 401);
+        }
+    }
+
+    @Test
+    void rejectsInvalidRegistrationAndDisabledAccounts() throws Exception {
+        try (var user = new ApiSession(baseUrl)) {
+            user.token();
+            user.send("POST", "/auth/register", user.registration().replace(user.password, "short"), 400);
+            user.send("POST", "/auth/register", user.registration().replace("@", ""), 400);
+            user.send("POST", "/auth/register", user.registration().replace("Jane", " "), 400);
+            user.send("POST", "/auth/register", user.registration(), 201);
+            var jdbc = app.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
+            String hash = jdbc.queryForObject("SELECT password_hash FROM commutewatch.users WHERE email=?",
+                    String.class, user.email);
+            assertTrue(app.getBean(org.springframework.security.crypto.password.PasswordEncoder.class)
+                    .matches(user.password, hash));
+            jdbc.update("UPDATE commutewatch.users SET role='ADMIN' WHERE email=?", user.email);
+            user.send("POST", "/auth/login", user.login(), 204);
+            user.token();
+            assertEquals("ADMIN", user.send("GET", "/users/me", "", 200).get("role").asString());
+            jdbc.update("UPDATE commutewatch.users SET status='DISABLED' WHERE email=?", user.email);
+            user.send("GET", "/commutes", "", 403);
+            user.send("POST", "/auth/logout", "", 204);
+            user.token();
+            user.send("POST", "/auth/login", user.login(), 401);
+        }
+    }
+
+    private static final String COMMUTE = """
+            {"name":"Morning","originCode":"asd","destinationCode":"ASDZ","active":true,
+             "delayThresholdMinutes":5,"schedule":{"preferredTime":"08:15","basis":"DEPARTURE",
+             "days":["MONDAY","WEDNESDAY"],"minutesBefore":45,"minutesAfter":15,"enabled":true}}
+            """;
+    private static final String PREFERENCES = """
+            {"delays":true,"cancellations":true,"disruptions":true,"weather":false,
+             "inApp":true,"email":false,"delayThresholdMinutes":9}
+            """;
+
+    private void directory() {
+        ns.stubFor(get(urlEqualTo("/nsapp-stations/v3?countryCodes=nl"))
+                .willReturn(ok().withHeader("Content-Type", "application/json").withBodyFile("ns/stations.json")));
+    }
+
+    @Test
+    void managesCommuteScheduleStatusAndPreferences() throws Exception {
+        directory();
+        try (var user = new ApiSession(baseUrl)) {
+            user.signUp();
+            var created = user.send("POST", "/commutes", COMMUTE, 201);
+            var path = "/commutes/" + created.get("id").asString();
+            var stored = user.send("GET", path, "", 200);
+            assertEquals("ASD", stored.get("origin").get("code").asString());
+            assertEquals("8400058", stored.get("origin").get("uicCode").asString());
+            assertEquals(52.378887, stored.get("origin").get("latitude").asDouble());
+            assertTrue(stored.get("destination").get("latitude").isNull());
+            assertEquals(2, stored.get("schedule").get("days").size());
+            assertFalse(stored.get("schedule").has("windowValid"));
+            assertFalse(stored.has("owner"));
+            assertFalse(user.send("GET", path + "/preferences", "", 200).get("email").asBoolean());
+            user.send("PUT", path + "/preferences", PREFERENCES, 200);
+            assertTrue(user.send("GET", path + "/preferences", "", 200).get("inApp").asBoolean());
+            assertEquals(9, user.send("GET", path, "", 200).get("delayThresholdMinutes").asInt());
+            var replacement = COMMUTE.replace("Morning", "Office").replace("DEPARTURE", "ARRIVAL")
+                    .replace("\"enabled\":true", "\"enabled\":false");
+            user.send("PUT", path, replacement, 200);
+            var edited = user.send("GET", path, "", 200);
+            assertEquals("Office", edited.get("name").asString());
+            assertEquals("ARRIVAL", edited.get("schedule").get("basis").asString());
+            assertFalse(edited.get("schedule").get("enabled").asBoolean());
+            assertTrue(user.send("GET", path + "/preferences", "", 200).get("delays").asBoolean());
+            assertFalse(user.send("PATCH", path + "/status", "{\"active\":false}", 200).get("active").asBoolean());
+            user.send("POST", "/commutes", COMMUTE, 201);
+            var page = user.send("GET", "/commutes?page=1&size=1", "", 200);
+            assertEquals(2, page.get("totalElements").asInt());
+            assertEquals(1, page.get("items").size());
+            assertEquals(1, user.send("GET", "/commutes?active=false", "", 200).get("totalElements").asInt());
+            assertTrue(user.send("PATCH", path + "/status", "{\"active\":true}", 200).get("active").asBoolean());
+
+            var jdbc = app.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
+            for (String invalid : java.util.List.of("delay_threshold_minutes=-1", "travel_days=0",
+                    "origin_code=destination_code", "minutes_before=0, minutes_after=0")) {
+                assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
+                        jdbc.update("UPDATE commutewatch.commutes SET " + invalid + " WHERE id=?",
+                                UUID.fromString(created.get("id").asString())));
+            }
+            user.send("DELETE", path, "", 204);
+            user.send("GET", path, "", 404);
+            user.send("GET", path + "/preferences", "", 404);
+        }
+    }
+
+    @Test
+    void preventsCrossAccountReadsAndWritesIncludingSchedulesAndPreferences() throws Exception {
+        directory();
+        try (var a = new ApiSession(baseUrl); var b = new ApiSession(baseUrl)) {
+            a.signUp();
+            b.signUp();
+            var other = b.send("GET", "/users/me", "", 200);
+            var spoof = COMMUTE.replace("\"name\":", "\"ownerId\":" + other.get("id") + ",\"name\":");
+            var created = a.send("POST", "/commutes", spoof, 201);
+            var path = "/commutes/" + created.get("id").asString();
+            assertTrue(b.send("GET", "/commutes", "", 200).get("items").isEmpty());
+            b.send("GET", path, "", 404);
+            b.send("PUT", path, COMMUTE, 404);
+            b.send("PATCH", path + "/status", "{\"active\":false}", 404);
+            b.send("GET", path + "/preferences", "", 404);
+            b.send("PUT", path + "/preferences", PREFERENCES, 404);
+            b.send("DELETE", path, "", 404);
+            assertTrue(a.send("GET", path, "", 200).get("active").asBoolean());
+            a.send("PATCH", "/users/me", "{\"email\":\"" + b.email + "\"}", 409);
+            ns.verify(1, getRequestedFor(anyUrl()));
+        }
+    }
+
+    @Test
+    void validatesCommuteAndPreferenceBoundaries() throws Exception {
+        directory();
+        try (var user = new ApiSession(baseUrl)) {
+            user.signUp();
+            for (var body : java.util.List.of(
+                    COMMUTE.replace("ASDZ", "ASD"), COMMUTE.replace("08:15", "26:30"),
+                    COMMUTE.replace("08:15", "08:15:12"), COMMUTE.replace("45", "-1"),
+                    COMMUTE.replace("45", "721"), COMMUTE.replace(":45", ":0").replace(":15,", ":0,"),
+                    COMMUTE.replace("Minutes\":5", "Minutes\":-1"),
+                    COMMUTE.replace("[\"MONDAY\",\"WEDNESDAY\"]", "[]"),
+                    COMMUTE.replace("MONDAY", "NEVER"), COMMUTE.replace("DEPARTURE", "UNKNOWN"))) {
+                user.send("POST", "/commutes", body, 400);
+            }
+            user.send("GET", "/commutes?page=-1", "", 400);
+            user.send("GET", "/commutes?size=101", "", 400);
+            assertTrue(ns.getAllServeEvents().isEmpty());
+            user.send("POST", "/commutes", COMMUTE.replace("ASDZ", "ZZZ"), 404);
+            var id = user.send("POST", "/commutes", COMMUTE, 201).get("id").asString();
+            user.send("PUT", "/commutes/" + id + "/preferences", PREFERENCES.replace("9", "-1"), 400);
+            user.send("PUT", "/commutes/" + id + "/preferences", "{}", 400);
+        }
+    }
+
     private JsonNode request(String path) {
         return http.get().uri(URI.create(baseUrl + path)).retrieve().body(JsonNode.class);
     }

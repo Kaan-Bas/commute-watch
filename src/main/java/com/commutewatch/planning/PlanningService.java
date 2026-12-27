@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import static com.commutewatch.shared.TravelException.Reason.*;
 
 @Service
-class PlanningService {
+public class PlanningService {
 
     private final NsClient client;
 
@@ -54,10 +54,10 @@ class PlanningService {
             if (failure.reason() != REQUEST_REJECTED) {
                 throw failure;
             }
-            checkStations(origin, destination);
+            resolveStations(origin, destination);
             throw failure;
         }
-        checkStations(origin, destination);
+        resolveStations(origin, destination);
         throw new TravelException(NO_TRIPS);
     }
 
@@ -70,11 +70,20 @@ class PlanningService {
     }
 
     // NS does not distinguish an invalid station from other invalid parameters in its 400 contract.
-    private void checkStations(String from, String to) {
-        var stations = client.dutchStations();
-        if (stations.stream().noneMatch(s -> from.equals(s.code()))
-                || stations.stream().noneMatch(s -> to.equals(s.code()))) {
-            throw new TravelException(UNKNOWN_STATION);
+    public record Route(Station origin, Station destination) {}
+
+    public Route resolveStations(String from, String to) {
+        String origin = stationCode(from);
+        String destination = stationCode(to);
+        if (origin.equals(destination)) {
+            throw new TravelException(INVALID_STATIONS);
         }
+        var stations = client.dutchStations();
+        return new Route(resolve(stations, origin), resolve(stations, destination));
+    }
+
+    private Station resolve(List<Station> stations, String code) {
+        return stations.stream().filter(s -> code.equals(s.code())).findFirst()
+                .orElseThrow(() -> new TravelException(UNKNOWN_STATION));
     }
 }

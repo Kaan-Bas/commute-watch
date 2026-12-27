@@ -1,0 +1,37 @@
+CREATE TABLE commutewatch.commutes (
+    id uuid PRIMARY KEY,
+    owner_id uuid NOT NULL REFERENCES commutewatch.users(id),
+    name varchar(100) NOT NULL CHECK (btrim(name) <> ''),
+    active boolean NOT NULL,
+    origin_code varchar(6) NOT NULL CHECK (origin_code ~ '^[A-Z]{1,6}$'),
+    origin_name varchar(255) NOT NULL,
+    origin_uic varchar(32),
+    origin_latitude double precision CHECK (origin_latitude BETWEEN -90 AND 90),
+    origin_longitude double precision CHECK (origin_longitude BETWEEN -180 AND 180),
+    destination_code varchar(6) NOT NULL CHECK (destination_code ~ '^[A-Z]{1,6}$'),
+    destination_name varchar(255) NOT NULL,
+    destination_uic varchar(32),
+    destination_latitude double precision CHECK (destination_latitude BETWEEN -90 AND 90),
+    destination_longitude double precision CHECK (destination_longitude BETWEEN -180 AND 180),
+    CHECK (origin_code <> destination_code),
+    preferred_time time NOT NULL,
+    basis varchar(16) NOT NULL CHECK (basis IN ('DEPARTURE', 'ARRIVAL')),
+    travel_days integer NOT NULL CHECK (travel_days BETWEEN 1 AND 127),
+    minutes_before integer NOT NULL CHECK (minutes_before BETWEEN 0 AND 720),
+    minutes_after integer NOT NULL CHECK (minutes_after BETWEEN 0 AND 720),
+    CHECK (minutes_before + minutes_after > 0),
+    schedule_enabled boolean NOT NULL,
+    delay_threshold_minutes integer NOT NULL CHECK (delay_threshold_minutes >= 0),
+    delays boolean NOT NULL,
+    cancellations boolean NOT NULL,
+    disruptions boolean NOT NULL,
+    weather boolean NOT NULL,
+    in_app boolean NOT NULL,
+    email boolean NOT NULL,
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL,
+    version bigint NOT NULL
+);
+
+CREATE INDEX commutes_owner_created_idx ON commutewatch.commutes (owner_id, created_at DESC, id);
+CREATE INDEX commutes_owner_active_idx ON commutewatch.commutes (owner_id, active);

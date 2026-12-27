@@ -8,8 +8,26 @@ CommuteWatch is a modular monolith with one Spring Boot process, one Maven modul
 - `com.commutewatch.shared.web` owns cross-cutting HTTP error handling. Spring MVC exceptions retain their status codes and headers. Unexpected failures are logged and return a generic RFC 9457 problem response.
 - `com.commutewatch.planning` contains the station and trip controller, request validation, planning service and public response records. Trip legs retain separate departure and arrival information for transfers. The service treats an offset timestamp as an instant and converts it to Europe/Amsterdam for NS.
 - `com.commutewatch.planning.ns` owns the station and trip contracts and mapping.
-- `com.commutewatch.disruptions` validates identifiers and filters. Its `ns` package owns the disruption client, external payloads and mapping. All travel data is transient. Monitoring is on demand.
+- `com.commutewatch.disruptions` validates identifiers and filters. Its `ns` package owns the disruption client, external payloads and mapping. Travel advice and disruptions are transient. Monitoring is on demand.
 - `com.commutewatch.shared.ns` provides the common Spring RestClient transport and timestamp conversion. Both features use `TravelException` to report safe, machine-readable errors to the central advice.
+
+## Accounts and security
+
+`auth` configures Spring Security and handles JSON authentication. `users` owns the account entity, normalized email lookup and profile DTOs. V2 enforces unique lowercase email addresses, roles and account states. The server assigns USER and ACTIVE at registration. Only trusted database administration can grant ADMIN. Both roles have identical ownership restrictions. No endpoint accepts a role, status or password hash as an editable account field.
+
+Passwords use Spring Security's PBKDF2 encoder with HMAC-SHA256, 600,000 iterations and a random 16-byte salt. Registration requires 15–128 characters. Authentication failures use one generic response. The principal name is the immutable user UUID, so changing email preserves ownership. Private requests check account activity even for existing sessions.
+
+Spring stores the security context in an in-memory servlet session. Successful login replaces the anonymous session. Logout invalidates the session and expires the cookie. Idle sessions expire after 30 minutes and restarting the backend ends all sessions. The cookie is HttpOnly, SameSite=Lax and uses cookie-only tracking. Serve over HTTPS with the servlet container aware of the secure request so the cookie is marked Secure. Local loopback development supports HTTP.
+
+Travel and health reads remain public. Other API operations require a signed-in user except registration, login and CSRF token retrieval. Spring CSRF protection covers unsafe requests, including login and logout. The first-party frontend must use the same origin or a same-origin development proxy. No cross-origin credentials are enabled. Obtain a fresh token from `GET /api/v1/auth/csrf` after session changes.
+
+## Personal commutes
+
+V3 stores each commute, weekly schedule and opt-in notification settings in one versioned row. The owner is a foreign key to the account. Every lookup and mutation uses the authenticated UUID, including preferences. Missing and unowned resources both return 404. Optimistic write conflicts return 409. Lists order by creation time and ID and support pagination and active status.
+
+Creation and full replacement validate both station codes in one NS directory request outside the write transaction. Replacement checks ownership before the call and again in the transaction. Station snapshots retain names, codes and available UIC codes and coordinates. One threshold backs both commute and preference writes. Notification delivery and background polling are future work.
+
+`MonitoringPolicy` evaluates an explicit instant. The seven-bit weekday mask runs Monday through Sunday from the least significant bit. Arrival or departure time anchors a half-open interval with elapsed minutes on either side. The policy checks adjacent local dates to cover midnight. Europe/Amsterdam spring gaps move forward by the gap duration, and repeated autumn times use the earlier offset once. Either disabled switch suppresses monitoring.
 
 ## NS contracts
 

@@ -3,6 +3,7 @@ package com.commutewatch.shared.web;
 import com.commutewatch.shared.TravelException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -56,9 +57,14 @@ class RestExceptionHandler extends ResponseEntityExceptionHandler {
         return response.body(problem);
     }
 
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail handleConcurrentUpdate() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "The resource changed. Reload and retry.");
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail handleUnexpected(Exception exception) {
-        log.error("Unhandled request failure", exception);
+        log.error("Unhandled request failure of type {}", exception.getClass().getName());
         return ProblemDetail.forStatusAndDetail(
                 HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
     }

@@ -1,6 +1,6 @@
 # CommuteWatch
 
-CommuteWatch is a Java 21 backend for Dutch rail passengers. It searches Dutch stations and retrieves live travel advice, disruptions and scheduled engineering works from NS. Recurring journeys, alerts, weather information, accounts and a web client are planned.
+CommuteWatch is a Java 21 backend for Dutch rail passengers. It offers public NS station, trip and disruption information. Signed-in passengers can save weekly commutes, monitoring windows and notification preferences. Background checks, delivery, weather data and a web client are planned.
 
 ## Start with Docker
 
@@ -54,6 +54,65 @@ Follow the [NS portal starter guide](https://apiportal.ns.nl/startersguide) to r
 | `NS_READ_TIMEOUT` | `5s` | Response timeout |
 
 Without a key, health remains available and live requests return HTTP 503. CommuteWatch never substitutes sample results. Both the local profile and Compose have been verified with an authenticated subscription. See [verified NS contracts](docs/architecture.md#ns-contracts).
+
+## Accounts and sessions
+
+The API uses JSON and a server-side session with a 30-minute idle timeout. A first-party React client should use a same-origin proxy, include cookies and fetch `GET /api/v1/auth/csrf` before its first write. Send the returned token using the returned header name on every POST, PUT, PATCH and DELETE, including registration, login and logout. Fetch a new token after login, logout or session expiry. Use HTTPS in deployment and keep the HttpOnly session cookie under browser control.
+
+The following browser-console examples run on the backend origin, for example on the health page. Use a unique email and a password of 15 to 128 characters. Registration creates an active USER account and leaves login as a separate step.
+
+```js
+const api = '/api/v1'
+const read = path => fetch(api + path, { credentials: 'same-origin' }).then(r => r.json())
+async function write(method, path, body) {
+  const { headerName, token } = await read('/auth/csrf')
+  const response = await fetch(api + path, {
+    method, credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', [headerName]: token },
+    body: JSON.stringify(body)
+  })
+  if (!response.ok) throw new Error((await response.json()).detail)
+  if (response.status !== 204) return response.json()
+}
+const email = 'passenger@example.org'
+const password = crypto.randomUUID() // Disposable example account
+await write('POST', '/auth/register', { firstName: 'Sam', lastName: 'Vos', email, password })
+await write('POST', '/auth/login', { email, password })
+await read('/users/me')
+await write('PATCH', '/users/me', { firstName: 'Samira' })
+```
+
+Profile updates accept first name, last name and email only. Email comparisons ignore surrounding whitespace and case. Registration and profile updates cannot grant roles or change account status.
+
+## Personal commutes
+
+The following examples continue the session above. A commute has one weekly schedule, edited through the commute itself. Creation and replacement resolve both station codes using the live NS directory. Reading, toggling, configuring preferences and deleting saved commutes work without NS.
+
+```js
+const journey = {
+  name: 'Office', originCode: 'ASD', destinationCode: 'UT', active: true,
+  delayThresholdMinutes: 5,
+  schedule: {
+    preferredTime: '08:15', basis: 'DEPARTURE', days: ['MONDAY', 'WEDNESDAY'],
+    minutesBefore: 30, minutesAfter: 10, enabled: true
+  }
+}
+const saved = await write('POST', '/commutes', journey)
+const path = '/commutes/' + saved.id
+await read('/commutes?page=0&size=20&active=true')
+await read(path)
+await write('PUT', path, { ...journey, name: 'Morning train' })
+await write('PATCH', path + '/status', { active: false })
+await write('PUT', path + '/preferences', {
+  delays: true, cancellations: true, disruptions: true, weather: false,
+  inApp: true, email: false, delayThresholdMinutes: 10
+})
+await read(path + '/preferences')
+await write('DELETE', path)
+await write('POST', '/auth/logout')
+```
+
+Lists use zero-based pages of 1–100 items and an optional `active` filter. Stations must differ. Use `DEPARTURE` or `ARRIVAL`, minute precision in Europe/Amsterdam and at least one weekday. Each window side accepts 0–720 minutes with a positive combined duration. Both the commute and schedule must be enabled. Notification flags start off. The nonnegative delay threshold is shared between commute and preference writes. Saving settings does not start a monitoring job or send notifications.
 
 ## Planning API
 
@@ -115,7 +174,10 @@ Errors use `application/problem+json`. Travel errors include a machine-readable 
 | HTTP | Meaning |
 | --- | --- |
 | 400 | Missing, invalid or rejected parameters |
-| 404 | `UNKNOWN_STATION`, `NO_TRIPS`, `DISRUPTION_NOT_FOUND` or `NOT_FOUND` |
+| 401 | Login failed or a session is required |
+| 403 | Invalid or missing CSRF token or denied access |
+| 404 | Unknown station, unavailable journey, missing disruption or missing/unowned commute |
+| 409 | Account details unavailable or concurrent edit |
 | 429 | NS request limit reached |
 | 502 | Invalid provider response |
 | 503 | Missing or rejected NS credentials, network failure or unavailable provider |
