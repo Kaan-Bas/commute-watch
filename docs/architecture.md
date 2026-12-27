@@ -6,9 +6,39 @@ CommuteWatch is a modular monolith with one Spring Boot process, one Maven modul
 
 - `com.commutewatch.CommuteWatchApplication` is the application entry point and component scan root.
 - `com.commutewatch.shared.web` owns cross-cutting HTTP error handling. Spring MVC exceptions retain their status codes and headers. Unexpected failures are logged and return a generic RFC 9457 problem response.
-- Future features such as journeys and monitoring will each own their HTTP DTOs, services, persistence and provider adapters. Controllers translate requests, services coordinate use cases and repositories handle persistence. Features should call each other's service APIs and keep entities and repositories private to the owning feature.
+- `com.commutewatch.planning` contains the station and trip controller, request validation, planning service and public response records. Trip legs retain separate departure and arrival information for transfers. The service treats an offset timestamp as an instant and converts it to Europe/Amsterdam for NS.
+- `com.commutewatch.planning.ns` owns the station and trip contracts and mapping.
+- `com.commutewatch.disruptions` validates identifiers and filters. Its `ns` package owns the disruption client, external payloads and mapping. All travel data is transient. Monitoring is on demand.
+- `com.commutewatch.shared.ns` provides the common Spring RestClient transport and timestamp conversion. Both features use `TravelException` to report safe, machine-readable errors to the central advice.
 
-NS and Open-Meteo clients will live alongside their first consumers. External calls, background scheduling, identity and notification delivery are outside the current implementation.
+## NS contracts
+
+Authenticated checks on 27 December 2026 exercised the [NS gateway](https://apiportal.ns.nl/startersguide) using the local Spring profile and Docker Compose. Both used `NS_API_KEY` from the ignored `.env` file. The [Reisinformatie OpenAPI document](https://gateway.apiportal.ns.nl/reisinformatie-api/api/openapi) identifies the dedicated Stations and Disruptions services as replacements for the deprecated operations. The document requires a subscription key.
+
+| Operation | Verified upstream contract |
+| --- | --- |
+| Station discovery | `GET /nsapp-stations/v3?countryCodes=nl` with optional `q` returns `payload[]`. Station data comes from `id.code`, `id.uicCode`, `names.long` and `location.lat/lng`. |
+| Departure search | `GET /reisinformatie-api/api/v3/trips` with `fromStation`, `toStation`, `dateTime` and `searchForArrival=false` returns an object containing `trips[]`. |
+| Disruption feed | `GET /disruptions/v3` returns full records in a top-level array. The [NS Disruptions API](https://apiportal.ns.nl/api-details#api=disruptions-api&operation=getDisruptions_v3) includes disruption, engineering work and calamity records. |
+| Direct detail | `GET /disruptions/v3/{type}/{id}` takes a lowercase type. A valid lookup returned the same record as the feed. A missing ID returned 404. |
+
+### Planning
+
+The Dutch directory returned 397 entries without a name filter. NS returned HTTP 400 for an unknown station without a distinct station error code. After a rejected or empty trip search, the service checks both codes against this directory to distinguish unknown stations, invalid requests and missing travel options. Successful searches need only one request.
+
+Amsterdam–Utrecht, Rotterdam–Den Haag and Eindhoven–Utrecht all returned a single advice object. The parser also accepts the array wrapper specified in the OpenAPI export. NS uses compact offsets such as `+0100`. Delay is the elapsed time between the planned and actual instants, including across daylight saving changes. Live results included changed platforms, a one-minute delay and cancelled legs with a planned platform but no actual track or time. Trip status, leg cancellation and partial cancellation are distinct fields. A timetable-only response can repeat the planned duration as the actual duration, so the updated duration is null when `realtime` is false.
+
+### Disruptions
+
+The list and ID-only detail endpoints use one feed request each. The provider requires both type and ID for its detail operation. Supplying `?type=` with the ID selects that operation directly. An untyped lookup is limited to items in the current feed. Numeric and UUID identifiers are opaque strings.
+
+Filters run locally against the same snapshot. The service uses `isActive` directly because maintenance can span multiple periods. It checks station codes in both the published route and the narrower consequence section. NS's station-specific feed also returned items without the requested station in their published routes. The CommuteWatch filter deliberately matches explicit codes only. A published station match does not establish that every service at that station is affected.
+
+The response preserves NS's phase, impact value, additional travel time, per-period conditions and alternative transport boarding points when supplied. For rail incidents the situation labels provide the description when the top-level description is absent. Expected end uses `expectedDuration.endTime`, then `end` when available. Network-wide calamities can lack times and station information. `retrievedAt` is the UTC response receipt time shared by all items in one fetch.
+
+### Reliability
+
+Only the gateway sets the subscription header. It disables redirects, enforces connection and read timeouts and discards error bodies. A GET can retry once after 200 ms on HTTP 502 or 503 without `Retry-After`. Client errors, malformed responses, network failures and timeouts are never retried by application code. For 429 and server errors, a valid delay or HTTP date pauses further calls across the shared gateway until the indicated time. The API returns the remaining seconds in `Retry-After`. This state is process-local.
 
 ## Startup and persistence
 
@@ -18,6 +48,6 @@ Flyway applies versioned SQL before Hibernate validates mappings. Migration V1 c
 
 ## Operations and verification
 
-Actuator exposes health over HTTP at `/actuator/health`, including database availability in its aggregate status. Component details remain hidden. No business endpoints exist yet.
+Actuator exposes health over HTTP at `/actuator/health`, including database availability in its aggregate status. Component details remain hidden. Health checks make no NS calls.
 
-Surefire runs unit tests. Failsafe runs integration tests during `verify`. The integration test starts the application on a random port with a PostgreSQL Testcontainer, checks migration state, restarts against the same database and exercises the HTTP server. The test profile is packaged only on the test classpath.
+Surefire runs unit tests. Failsafe runs integration tests during `verify`. Testcontainers exercises Flyway migrations and restarts against PostgreSQL. WireMock exercises planning and disruption requests with abbreviated, synthetic examples under `src/test/resources/__files/ns`. Tests use generated credentials and loopback URLs. CI makes no live NS calls. The test profile and fixtures exist only on the test classpath.

@@ -23,6 +23,10 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      NS_API_KEY: ${NS_API_KEY:-}
+      NS_BASE_URL: ${NS_BASE_URL:-https://gateway.apiportal.ns.nl}
+      NS_CONNECT_TIMEOUT: ${NS_CONNECT_TIMEOUT:-2s}
+      NS_READ_TIMEOUT: ${NS_READ_TIMEOUT:-5s}
     depends_on:
       postgres:
         condition: service_healthy

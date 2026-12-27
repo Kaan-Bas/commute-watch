@@ -17,6 +17,12 @@ spring:
     properties:
       hibernate.default_schema: commutewatch
 
+ns:
+  base-url: ${NS_BASE_URL:https://gateway.apiportal.ns.nl}
+  api-key: ${NS_API_KEY:}
+  connect-timeout: ${NS_CONNECT_TIMEOUT:2s}
+  read-timeout: ${NS_READ_TIMEOUT:5s}
+
 management:
   endpoints:
     web:

@@ -1,0 +1,16 @@
+{
+  "payload": [
+    {
+      "id": { "code": "ASD", "uicCode": "8400058" },
+      "names": { "long": "Amsterdam Centraal", "short": "Amsterdam" },
+      "location": { "lat": 52.378887, "lng": 4.9002776 },
+      "country": "NL",
+      "stationType": "MEGA_STATION"
+    },
+    {
+      "id": { "code": "ASDZ" },
+      "names": { "long": "Amsterdam Zuid" },
+      "country": "NL"
+    }
+  ]
+}

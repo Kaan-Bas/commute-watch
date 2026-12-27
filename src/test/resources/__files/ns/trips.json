@@ -1,0 +1,56 @@
+{
+  "source": "HARP",
+  "trips": [
+    {
+      "uid": "synthetic-direct",
+      "status": "NORMAL",
+      "transfers": 0,
+      "plannedDurationInMinutes": 27,
+      "actualDurationInMinutes": 28,
+      "realtime": true,
+      "legs": [
+        {
+          "origin": {
+            "stationCode": "ASD", "name": "Amsterdam Centraal",
+            "plannedDateTime": "2026-12-28T08:04:00+0100",
+            "actualDateTime": "2026-12-28T08:06:00+0100",
+            "plannedTrack": "5a", "actualTrack": "7"
+          },
+          "destination": {
+            "stationCode": "UT", "name": "Utrecht Centraal",
+            "plannedDateTime": "2026-12-28T08:31:00+0100",
+            "actualDateTime": "2026-12-28T08:34:00+0100",
+            "plannedTrack": "15"
+          },
+          "product": { "type": "TRAIN", "categoryCode": "IC", "number": "1234" },
+          "cancelled": false,
+          "partCancelled": false
+        }
+      ]
+    },
+    {
+      "uid": "synthetic-transfer",
+      "status": "CANCELLED",
+      "transfers": 1,
+      "plannedDurationInMinutes": 44,
+      "actualDurationInMinutes": 44,
+      "realtime": false,
+      "legs": [
+        {
+          "origin": { "stationCode": "ASD", "plannedDateTime": "2026-12-28T08:11:00+0100", "plannedTrack": "9" },
+          "destination": { "stationCode": "BKL", "plannedDateTime": "2026-12-28T08:36:00+01:00" },
+          "product": { "type": "TRAIN", "categoryCode": "SPR" },
+          "cancelled": true,
+          "partCancelled": true
+        },
+        {
+          "origin": { "stationCode": "BKL", "plannedDateTime": "2026-12-28T08:41:00+01:00" },
+          "destination": { "stationCode": "UT", "plannedDateTime": "2026-12-28T08:55:00+01:00" },
+          "product": { "type": "TRAIN", "categoryCode": "SPR" },
+          "cancelled": false,
+          "partCancelled": false
+        }
+      ]
+    }
+  ]
+}

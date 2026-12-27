@@ -1,0 +1,75 @@
+[
+  {
+    "id": "900001",
+    "type": "DISRUPTION",
+    "title": "Leiden - Den Haag",
+    "isActive": true,
+    "start": "2026-12-27T09:06:00+0100",
+    "phase": { "id": "2", "label": "Impact bekend" },
+    "impact": { "value": 2 },
+    "expectedDuration": { "description": "Tot 22:00 uur.", "endTime": "2026-12-27T22:00:00+0100" },
+    "publicationSections": [{
+      "section": {
+        "direction": "BOTH",
+        "stations": [
+          { "stationCode": "LEDN", "name": "Leiden Centraal" },
+          { "stationCode": "DVNK", "name": "De Vink" },
+          { "stationCode": "GVC", "name": "Den Haag Centraal" }
+        ]
+      },
+      "consequence": {
+        "description": "minder Intercity's",
+        "level": "LESS_TRAINS",
+        "section": { "stations": [
+          { "stationCode": "DVNK", "name": "De Vink" },
+          { "stationCode": "GVC", "name": "Den Haag Centraal" }
+        ] }
+      }
+    }],
+    "timespans": [{
+      "start": "2026-12-27T09:06:00+0100",
+      "situation": { "label": "Er rijden minder Intercity's." }
+    }]
+  },
+  {
+    "id": "900002",
+    "type": "MAINTENANCE",
+    "title": "Utrecht - Leiden",
+    "isActive": false,
+    "start": "2027-03-27T04:00:00+0100",
+    "end": "2027-03-29T02:00:00+0200",
+    "impact": { "value": 5 },
+    "summaryAdditionalTravelTime": { "label": "De extra reistijd verschilt per reis." },
+    "publicationSections": [{
+      "section": { "stations": [
+        { "stationCode": "UT", "name": "Utrecht Centraal" },
+        { "stationCode": "BDG", "name": "Bodegraven" },
+        { "stationCode": "LEDN", "name": "Leiden Centraal" }
+      ] }
+    }],
+    "timespans": [{
+      "start": "2027-03-27T04:00:00+0100",
+      "situation": { "label": "Er rijden bussen." },
+      "alternativeTransport": { "label": "Stopbussen" }
+    }],
+    "alternativeTransportTimespans": [{
+      "start": "2027-03-27T04:00:00+0100",
+      "end": "2027-03-29T02:00:00+0200",
+      "alternativeTransport": {
+        "label": "Er rijden stopbussen.",
+        "location": [{
+          "station": { "stationCode": "BDG", "name": "Bodegraven" },
+          "description": "Vanaf het Stationsplein"
+        }]
+      }
+    }]
+  },
+  {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "type": "CALAMITY",
+    "title": "Landelijk bericht",
+    "description": "Controleer de reisplanner.",
+    "isActive": true,
+    "topic": "unused"
+  }
+]
