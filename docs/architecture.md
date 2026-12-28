@@ -1,4 +1,4 @@
-# Backend architecture
+# CommuteWatch architecture
 
 CommuteWatch is a modular monolith with one Spring Boot process, one Maven module and one PostgreSQL database. A single deployment keeps local development and transactions straightforward. Feature boundaries live in Java packages.
 
@@ -74,13 +74,38 @@ The engine releases the read transaction before HTTP. A run shares trip searches
 
 ### Observations and delivery
 
-V4 stores planned and estimated times, delay, cancellation and a route/departure key in indexed observation rows. JSONB holds typed weather, relevant warnings, recommendations, limitations and source timestamps. No raw provider payloads or confirmed journey outcomes are recorded. History remains until the owner deletes the commute, cascading to alerts and notifications. There is no time-based retention yet.
+V4 stores planned and estimated times, delay, cancellation and a route/departure key in indexed observation rows. JSONB holds typed weather, relevant warnings, recommendations, limitations and source timestamps. No raw provider payloads or confirmed journey outcomes are recorded. Deleting a commute cascades to its history, alerts and notifications. Observation expiry is separately controlled.
 
 `alerts.AlertLifecycle` reconciles open problems in the observation transaction. A partial unique index allows one open alert per commute and event key. Keys identify a planned departure, NS incident, weather category and endpoint, or lack of options. Repeated evidence advances the last observation time. New, changed and resolved alerts publish synchronous events. Only usable evidence from the corresponding source can clear a problem. Open alerts may therefore persist outside the monitoring window. A resolution means the problem is no longer reported for the selected commute.
 
 The `notifications` listener checks category and channel preferences and writes one row per alert revision in the same transaction. The row serves as the optional inbox entry and email job. Inbox reads and mutations are scoped through the authenticated owner's commute. Email-only rows stay out of the inbox.
 
 Every 30 seconds the enabled email worker claims up to ten jobs using `FOR UPDATE SKIP LOCKED` with a three-minute claim timeout. It checks account, commute, preferences and alert revision before sending outside a transaction. Failures retry after one and five minutes, with three total attempts. Expired final claims are recorded as unconfirmed failures. A crash after SMTP acceptance but before recording success can cause another send. Disabled email jobs are never automatically replayed.
+
+## Historical analytics
+
+The analytics service scopes SQL to the authenticated owner and checks ownership before commute-specific requests. PostgreSQL uses the V5 departure index and `DISTINCT ON` to keep the newest snapshot by journey key within the requested set. The UUID breaks timestamp ties. The key is the station pair plus planned departure instant, so two saved commutes covering the same departure count once in the overview. Simultaneous services on that pair can be merged and timetable changes can split a service. Missing journey keys and future departures are excluded. Results cover planned departure dates in Amsterdam, including 23- and 25-hour days.
+
+One grouping query computes totals, daily means, weekday counts and precipitation groups. Java receives only aggregates. Each metric has its own sample count. Trends count zero, positive up to five minutes, and over five minutes separately. Missing measurements remain null. Counts of zero are valid.
+
+| Metric | Definition |
+| --- | --- |
+| Average and maximum delay | Non-cancelled departures with a known estimate. Use the larger available departure or arrival delay and clamp early running to zero. |
+| On time | Zero-delay estimates divided by delay samples. |
+| Cancellations | Reported cancellations, including partial ones, divided by departures with a known cancellation flag. |
+| Reliability | Non-cancelled estimates at most five minutes late divided by delay samples plus known cancellations. This fixed comparison threshold is independent of notification settings. |
+| Disruption frequency | Departures with a disruption or engineering warning divided by departures with that evidence or a reliable rail assessment. Multiple incidents count once per departure. |
+| Weather comparison | Mean delay by forecast precipitation at departure, wet above zero mm and dry at zero. Require at least five delay samples in each group. Missing precipitation is excluded. |
+
+The report labels evidence as `ESTIMATES` and provides the latest included observation time. There are no confirmed outcomes. Missing days, unavailable providers, limited monitoring windows and deleted observations can bias the sample. The UI flags fewer than ten delay samples as limited coverage. Neither threshold is a statistical significance test. Weather comparisons are descriptive.
+
+An hourly job is inert unless explicitly enabled. The expiry cutoff uses elapsed days from the injected clock. The oldest eligible observations are selected by indexed timestamp and ID with `FOR UPDATE SKIP LOCKED` and deleted in a single bounded statement. Alerts and notification jobs reference commutes and alerts independently. Retention does not change their lifecycle.
+
+## Web client
+
+The React application in `frontend` groups pages by feature and shares typed API contracts, date utilities and visual components. React Router guards application pages through a session query. Spring Security remains the authorization boundary. Vite in development and nginx in Compose serve the client and forward same-origin API requests. History fallback serves deep links. The browser manages the HttpOnly cookie. The client obtains a fresh CSRF token before each mutation and keeps query state in memory. Losing the session removes personal queries and returns the user to login.
+
+TanStack Query shares reads, debounces station searches through the station picker and limits background refresh to mounted views. Dashboard schedules are computed in Amsterdam time. Trip estimates and warnings come from saved backend checks. The analytics page loads Recharts on demand. The notification response also includes the related alert type and current severity. Client tests use Vitest, Testing Library and Playwright with test-only fixtures.
 
 ## Startup and persistence
 

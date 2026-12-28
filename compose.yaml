@@ -37,6 +37,9 @@ services:
       MONITOR_RAIN_MM: "${MONITOR_RAIN_MM:-5}"
       MONITOR_WIND_KMH: "${MONITOR_WIND_KMH:-50}"
       MONITOR_GUST_KMH: "${MONITOR_GUST_KMH:-75}"
+      RETENTION_ENABLED: "${RETENTION_ENABLED:-false}"
+      RETENTION_DAYS: "${RETENTION_DAYS:-365}"
+      RETENTION_BATCH: "${RETENTION_BATCH:-500}"
       SMTP_ENABLED: "${SMTP_ENABLED:-false}"
       SMTP_HOST: "${SMTP_HOST:-}"
       SMTP_PORT: "${SMTP_PORT:-587}"
@@ -48,6 +51,14 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8080:8080"
+
+  frontend:
+    profiles: [app]
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:5173:80"
 
 volumes:
   postgres-data:

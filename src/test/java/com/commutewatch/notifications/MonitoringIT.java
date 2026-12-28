@@ -6,6 +6,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.commutewatch.ApiSession;
+import com.commutewatch.analytics.ObservationRetention;
 import com.commutewatch.CommuteWatchApplication;
 import com.commutewatch.monitoring.MonitoringEngine;
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -159,6 +160,82 @@ class MonitoringIT {
             assertEquals(1, read(a, path + "/status").at("/latest/assessment/details/recommendations").size());
             now.updateAndGet(t -> t.plusSeconds(1000));
             assertEquals("STALE", read(a, path + "/status").get("freshness").asString());
+        }
+    }
+
+    @Test void estimatesDeduplicateAndRespectDatesOwnershipAndMissingValues() throws Exception {
+        try (var a = new ApiSession(base); var b = new ApiSession(base)) {
+            String overview = "/analytics/overview";
+            a.send("GET", overview, "", 401);
+            a.signUp();
+            b.signUp();
+            String path = save(a, true);
+            var report = path + "/analytics";
+            b.send("GET", report, "", 404);
+            b.send("GET", report + "/trends", "", 404);
+            a.send("GET", report + "?from=2025-01-01&to=2026-12-01", "", 400);
+            assertTrue(read(a, overview).at("/metrics/averageDelay").isNull());
+            var id = UUID.fromString(path.substring("/commutes/".length()));
+            sample(id, "A", "2026-12-20 23:15Z", 20, 50.0, false);
+            sample(id, "A", "2026-12-20 23:15Z", 10, 8.0, false);
+            sample(id, "B", "2026-12-21 09:00Z", 5, -1.0, false);
+            sample(id, "C", "2026-12-22 07:00Z", 5, null, true);
+            sample(id, "D", "2026-12-23 07:00Z", 5, null, null);
+            sample(id, "E", "2026-12-28 09:00Z", 5, 120.0, false);
+            var result = read(a, report);
+            assertEquals("ESTIMATES", result.get("evidence").asString());
+            var m = result.get("metrics");
+            assertEquals(4, m.get("journeys").asInt());
+            assertEquals(2, m.get("delaySamples").asInt());
+            assertEquals(4.0, m.get("averageDelay").asDouble());
+            assertEquals(8.0, m.get("maximumDelay").asDouble());
+            assertEquals(50.0, m.get("onTimePercent").asDouble());
+            assertEquals(100.0/3, m.get("reliabilityPercent").asDouble(), 0.001);
+            assertEquals(100.0/3, m.get("cancellationPercent").asDouble(), 0.001);
+            assertEquals(1, m.get("disruptions").asInt());
+            assertEquals(0, result.get("weather").size());
+            assertEquals(0, read(b, overview).at("/metrics/journeys").asInt());
+            var trends = read(a, report + "/trends?from=2026-12-21&to=2026-12-21");
+            assertEquals(2, trends.at("/daily/0/samples").asInt());
+            assertEquals("1", trends.at("/weekdays/0/label").asString());
+            assertEquals(1, trends.at("/weekdays/0/overFive").asInt());
+            for (int i = 0; i < 10; i++) sample(id, "W" + i, "2026-12-24 0" + i + ":00Z", 1, (double)i, false);
+            assertEquals(2, read(a, overview).get("weather").size());
+        }
+    }
+
+    private void sample(UUID id, String key, String departure, int minutes, Double delay, Boolean cancelled) {
+        db.update("""
+                INSERT INTO commutewatch.observations(id,commute_id,commute_version,run_id,observed_at,target_time,
+                        journey_key,planned_departure,delay_minutes,cancelled,condition,details)
+                VALUES (gen_random_uuid(),?,0,gen_random_uuid(),?::timestamptz-?*interval '1 minute',?::timestamptz,
+                        ?,?::timestamptz,?,?,'UNKNOWN',?::jsonb)
+                """, id, departure, minutes, departure, key, departure, delay, cancelled,
+                """
+                {"weather":{"origin":{"precipitationMm":%s}},"reliableSources":["RAIL"],"warnings":%s}
+                """.formatted(delay != null && delay >= 5 ? "1" : "0",
+                        key.equals("A") ? "[{\"type\":\"DISRUPTION\"}]" : "[]"));
+    }
+
+    @Test void retentionRequiresOptInAndPreservesCurrentHistoryAndInbox() throws Exception {
+        try (var user = new ApiSession(base)) {
+            user.signUp();
+            String path = save(user, true);
+            var id = UUID.fromString(path.substring("/commutes/".length()));
+            engine.run();
+            sample(id, "old1", "2024-12-01 09:00Z", 5, 1.0, false);
+            sample(id, "old2", "2024-12-02 09:00Z", 5, 2.0, false);
+            app.getBean(ObservationRetention.class).expire();
+            String count = "SELECT count(*) FROM commutewatch.observations";
+            assertEquals(3, db.queryForObject(count, Integer.class));
+            var job = new ObservationRetention(db, clock, true, 30, 1);
+            job.expire();
+            assertEquals(2, db.queryForObject(count, Integer.class));
+            job.expire();
+            job.expire();
+            assertEquals(1, db.queryForObject(count, Integer.class));
+            assertEquals(1, read(user, "/alerts").get("totalElements").asInt());
+            assertEquals("DELAY", read(user, "/notifications").at("/items/0/type").asString());
         }
     }
 

@@ -15,7 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/notifications")
 class NotificationController {
-    record Notification(UUID id, UUID commuteId, UUID alertId, String transition, String title, String message,
+    record Notification(UUID id, UUID commuteId, UUID alertId, String type, String severity, String transition, String title, String message,
                         Instant createdAt, Instant readAt, String emailStatus, int attempts, Instant sentAt) {}
     record Count(long count) {}
 
@@ -36,9 +36,9 @@ class NotificationController {
                                    @RequestParam(defaultValue = "20") int size) {
         UUID owner = UUID.fromString(user.getName());
         long offset = ResultsPage.offset(page, size);
-        var items = db.query("SELECT n.*,a.commute_id " + OWNED + " ORDER BY n.created_at DESC,n.id LIMIT ? OFFSET ?",
+        var items = db.query("SELECT n.*,a.commute_id,a.type,a.severity " + OWNED + " ORDER BY n.created_at DESC,n.id LIMIT ? OFFSET ?",
                 (rs, i) -> new Notification(rs.getObject("id", UUID.class), rs.getObject("commute_id", UUID.class),
-                        rs.getObject("alert_id", UUID.class), rs.getString("transition"), rs.getString("title"),
+                        rs.getObject("alert_id", UUID.class), rs.getString("type"), rs.getString("severity"), rs.getString("transition"), rs.getString("title"),
                         rs.getString("message"), rs.getTimestamp("created_at").toInstant(),
                         rs.getTimestamp("read_at") == null ? null : rs.getTimestamp("read_at").toInstant(),
                         rs.getString("email_status"), rs.getInt("attempts"),

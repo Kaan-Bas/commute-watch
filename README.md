@@ -1,6 +1,6 @@
 # CommuteWatch
 
-CommuteWatch is a Java 21 backend for Dutch rail passengers. It offers public NS station, trip and disruption information. Signed-in passengers can save weekly commutes, monitoring windows and notification preferences. Scheduled checks combine travel advice, disruptions and weather forecasts to produce recommendations, alerts and optional email updates.
+CommuteWatch is a React and Java 21 application for Dutch rail passengers. It offers public NS station, trip and disruption information. Signed-in passengers can save weekly commutes, monitoring windows and notification preferences. Scheduled checks combine travel advice, disruptions and weather forecasts to produce recommendations, alerts and optional email updates.
 
 ## Start with Docker
 
@@ -8,22 +8,24 @@ Install Docker with Compose v2 and start the engine in Linux container mode. Run
 
 1. If `.env` does not already exist, copy `.env.example` to `.env` using `cp .env.example .env` or `Copy-Item .env.example .env` in PowerShell.
 2. Set `POSTGRES_PASSWORD` to a unique, randomly generated alphanumeric value. Leave it unquoted so Compose and Spring read the same value. Set [NS credentials](#ns-configuration) for live queries.
-3. Start PostgreSQL 17 and the backend.
+3. Start PostgreSQL 17, Spring Boot and the web client.
 
 ```sh
 docker compose --profile app up --build -d
 docker compose logs -f backend
 ```
 
-Once the application has started, open [Actuator health](http://localhost:8080/actuator/health) or run `curl http://localhost:8080/actuator/health`. Expect HTTP 200 and a top-level `status` of `UP`. The root path returns 404.
+Open [CommuteWatch](http://localhost:5173) and create an account. Use the same hostname throughout your session. The frontend proxies `/api` to Spring Boot. Only the backend needs provider credentials.
 
-Stop both services with `docker compose --profile app down`. The named volume retains database contents. PostgreSQL uses the initial database name, user and password only when creating the volume.
+To check the backend, open [Actuator health](http://localhost:8080/actuator/health) or run `curl http://localhost:8080/actuator/health`. Expect HTTP 200 and a top-level `status` of `UP`. The backend root on port 8080 has no UI.
+
+Stop the stack with `docker compose --profile app down`. The named volume retains database contents. PostgreSQL uses the initial database name, user and password only when creating the volume.
 
 ## Develop with Java 21
 
 Install a JDK 21 and point `JAVA_HOME` at it. The wrapper downloads Maven 3.9.16 on first use. On Windows, replace `./mvnw` with `.\mvnw.cmd`.
 
-Prepare `.env` as above. Stop any containerized backend first to free port 8080. Start just PostgreSQL, then run Spring Boot on the host.
+Prepare `.env` as above. Stop the Compose backend and frontend first with `docker compose --profile app stop frontend backend` to free ports 8080 and 5173. Start just PostgreSQL, then run Spring Boot on the host.
 
 ```sh
 docker compose up -d --wait postgres
@@ -41,6 +43,28 @@ The `local` Spring profile reads `.env` from the working directory. The Compose 
 | `POSTGRES_HOST` | Defaults to `127.0.0.1` for local development. Compose uses `postgres` on its internal network |
 
 Outside these development modes, supply the database host, name, user and password through the process environment. The database must exist and allow Flyway to create the application schema. Use the Compose database credentials for local development only.
+
+## Develop the web client
+
+With the backend running on port 8080, use Node.js 24 and npm in a second terminal.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [the Vite app](http://localhost:5173). Vite proxies `/api` to `http://127.0.0.1:8080`. Set `API_PROXY_TARGET` in the Vite process environment only when using a different trusted local backend. Keep the root `.env` outside the web project. No browser-side secrets are required.
+
+| Routes | Purpose |
+| --- | --- |
+| `/login`, `/register` | Session login and account creation |
+| `/` | Dashboard with schedules, monitoring, rail reports and notifications |
+| `/commutes`, `/commutes/new`, `/commutes/:id`, `/commutes/:id/edit` | Journeys, schedules and preferences |
+| `/planner`, `/disruptions` | Search connections and explore the rail network |
+| `/notifications`, `/analytics`, `/settings` | Inbox, estimated performance and profile |
+
+Run `npm run lint`, `npm run format:check`, `npm test` and `npm run build` inside `frontend`. The build includes `npm run typecheck` and produces `dist/`. Install the test browser once with `npx playwright install chromium --only-shell`, then run `npm run e2e`. Browser tests use an isolated Vite server on port 5180 with intercepted API calls. The frontend workflow runs these checks independently of Maven.
 
 ## NS configuration
 
@@ -150,6 +174,14 @@ Set these in the ignored `.env` or process environment and restart the backend. 
 | `WEATHER_CONNECT_TIMEOUT`, `WEATHER_READ_TIMEOUT` | `2s`, `5s` | Forecast HTTP timeouts |
 
 Enable `inApp` and the desired categories on each commute for immediate inbox updates on alert changes. Email is optional. Set `SMTP_ENABLED=true`, `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_FROM` for an authenticated STARTTLS server, then opt into `email` on the commute. Use trusted test accounts while email addresses remain unverified. Missing configuration leaves email disabled without affecting the inbox. The outbox allows three attempts. `SENT` means SMTP accepted the message. An interrupted attempt can lead to duplicate delivery. See [monitoring design](docs/architecture.md#scheduled-monitoring) for coverage and retention limits.
+
+## Historical analytics
+
+Signed-in clients can request `GET /api/v1/analytics/overview`, `GET /api/v1/commutes/{id}/analytics` or `GET /api/v1/commutes/{id}/analytics/trends`. Optional `from` and `to` dates use YYYY-MM-DD and include both endpoints in Europe/Amsterdam. The default is 30 days ending today. The maximum is 366 days.
+
+Only past planned departures with journey identifiers qualify. Counts describe monitored departures. No provider confirms whether a passenger travelled or the actual arrival time. Empty metrics return null when there is no denominator. See [metric definitions and limitations](docs/architecture.md#historical-analytics).
+
+Automatic expiry is **disabled by default**. Explicitly enabling `RETENTION_ENABLED=true` permits hourly deletion of up to `RETENTION_BATCH` observations (default 500, range 1–10000) older than `RETENTION_DAYS` elapsed days (default 365, range 1–36500). Expiry permanently reduces analytics coverage and may remove the latest observation of an inactive commute. It leaves alerts, notifications, accounts and commutes intact.
 
 ## Planning API
 

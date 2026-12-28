@@ -65,3 +65,8 @@ smtp:
   username: ${SMTP_USERNAME:}
   password: ${SMTP_PASSWORD:}
   from: ${SMTP_FROM:}
+
+retention:
+  enabled: ${RETENTION_ENABLED:false}
+  days: ${RETENTION_DAYS:365}
+  batch: ${RETENTION_BATCH:500}

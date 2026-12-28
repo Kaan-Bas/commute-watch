@@ -13,3 +13,5 @@ monitor:
   enabled: false
 smtp:
   enabled: false
+retention:
+  enabled: false
