@@ -64,7 +64,7 @@ class CommuteWatchApplicationIT {
                 + "Stop:Departure time,Stop:Departure cancelled\n";
         var csv = new StringBuilder(header);
         for (int i = 1; i <= 501; i++) {
-            var date = i < 5 ? "2026-01-01" : "2026-01-02";
+            var date = i < 5 ? "2026-01-01" : "2027-01-02";
             csv.append(i).append(",").append(date).append(",false,").append(i*2)
                     .append(",ASD,\"A, Central\",,,,").append(date).append("T08:00:00+01:00,false\n");
             csv.append(i).append(",").append(date).append(",false,").append(i*2+1)
@@ -92,6 +92,14 @@ class CommuteWatchApplicationIT {
             client.send("POST", "/demo/scenarios/DELAY", "", 404);
             var coverage = client.send("GET", "/analytics/archive/coverage", "", 200);
             assertEquals(2, coverage.get("days").asInt());
+            assertEquals("2026-01-01", coverage.get("from").asString());
+            assertEquals("2027-01-02", coverage.get("to").asString());
+            assertEquals(1002, coverage.get("stops").asInt());
+            var full = client.send("GET", url.replace("to=2026-01-01", "to=2027-01-02"), "", 200);
+            assertEquals(500, full.at("/metrics/journeys").asInt());
+            assertEquals(2, full.at("/trends/daily").size());
+            client.send("GET", url.replace("to=2026-01-01", "to=2025-12-31"), "", 400);
+            client.send("GET", "/analytics/overview?from=2026-01-01&to=2027-01-02", "", 400);
             var report = client.send("GET", url, "", 200);
             assertEquals("ARCHIVE", report.get("evidence").asString());
             var metrics = report.get("metrics");

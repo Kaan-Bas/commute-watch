@@ -91,6 +91,9 @@ class AnalyticsService {
         if (to == null) to = clock.instant().atZone(ZONE).toLocalDate();
         if (from == null) from = to.minusDays(29);
         validate(from, to);
+        if (to.toEpochDay() - from.toEpochDay() >= 366) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a date range of 1 to 366 days.");
+        }
         if (commute != null && !Boolean.TRUE.equals(db.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM commutewatch.commutes WHERE id=? AND owner_id=?)
                 """, Boolean.class, commute, owner))) {
@@ -102,8 +105,8 @@ class AnalyticsService {
     }
 
     private void validate(LocalDate from, LocalDate to) {
-        if (from.isAfter(to) || to.toEpochDay() - from.toEpochDay() >= 366 || from.getYear() < 1 || to.getYear() > 9999) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a date range of 1 to 366 days.");
+        if (from.isAfter(to) || from.getYear() < 1 || to.getYear() > 9999) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a valid date range.");
         }
     }
 

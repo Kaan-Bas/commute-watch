@@ -23,10 +23,15 @@ import { Metrics } from './Metrics'
 
 export function Charts({ report: r }: { report: Report }) {
   const archive = r.evidence === 'ARCHIVE'
+  const showYear = archive && r.from.slice(0, 4) !== r.to.slice(0, 4)
   const daily = r.trends.daily.map((p) => ({
     ...p,
     averageDelay: p.averageDelay == null ? null : +p.averageDelay.toFixed(1),
-    label: date(p.label + 'T12:00Z', { day: 'numeric', month: 'short' }),
+    label: date(p.label + 'T12:00Z', {
+      day: 'numeric',
+      month: 'short',
+      year: showYear ? 'numeric' : undefined,
+    }),
   }))
   const weekly = r.trends.weekdays
     .filter((p) => p.samples)
@@ -51,7 +56,7 @@ export function Charts({ report: r }: { report: Report }) {
                   unit=" min"
                   stroke="#2266ee"
                   strokeWidth={3}
-                  dot={{ r: 3 }}
+                  dot={daily.length > 31 ? false : { r: 3 }}
                   isAnimationActive={false}
                 />
               </LineChart>

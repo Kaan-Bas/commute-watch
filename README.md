@@ -10,7 +10,7 @@ With Docker Compose 2.24.4+ and Node.js 22 or 24, run this from the repository r
 node scripts/demo.mjs
 ```
 
-Open [the demo](http://localhost:5174), register and choose **Analytics → Historical routes** or **Scenario lab**. The first run downloads a 33.1 MiB railway archive. Neither view requires an NS subscription. Configure `NS_API_KEY` for live journey planning and **Check commute now**. See the [five-minute demo guide](docs/demo-guide.md) for a walkthrough, manual import and shutdown.
+Open [the demo](http://localhost:5174), register and choose **Analytics → Historical routes** or **Scenario lab**. The launcher downloads the three latest monthly train archives (about 100 MiB compressed), skips fully imported months and keeps earlier records. Neither view requires an NS subscription. Configure `NS_API_KEY` for live journey planning and **Check commute now**. See the [five-minute demo guide](docs/demo-guide.md) for a walkthrough, manual import and shutdown.
 
 ![CommuteWatch dashboard showing a saved Amsterdam to Utrecht schedule and live check button](docs/images/dashboard.png)
 
@@ -25,7 +25,7 @@ Open [the demo](http://localhost:5174), register and choose **Analytics → Hist
 - The streaming importer writes batches in a file transaction. PostgreSQL matches stops by service identity, direction and timetable date and computes the dashboard aggregates.
 - Controlled inputs exercise the real rule engine, alert lifecycle and in-app notification listener. Each run rolls back before the response reaches the browser.
 
-The sample covers **2–8 November 2026** and contains 449,208 stops across 48,865 services. Source data by [Rijden de Treinen](https://www.rijdendetreinen.nl/open-data/treinarchief), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). CommuteWatch selects dates and fields, joins direct services and computes the displayed metrics. The data files stay outside Git.
+Historical routes displays the date span, service days and stop count from the local database. Source data by [Rijden de Treinen](https://www.rijdendetreinen.nl/open-data/treinarchief), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). CommuteWatch selects dates and fields, joins direct services and computes the displayed metrics. The data files stay outside Git.
 
 ## Start with Docker
 
@@ -206,9 +206,9 @@ Use **Check commute now** on the dashboard or a commute page. The authenticated 
 
 ## Historical analytics
 
-Switch between **Personal commutes** and **Historical routes** at `/analytics`. For the archive, use `GET /api/v1/analytics/archive/coverage` and `GET /api/v1/analytics/archive?origin=ASD&destination=UT&from=2026-11-02&to=2026-11-08` after signing in. These records describe direct train services and are independent of personal journeys. [Archive methods and limitations](docs/architecture.md#railway-archive) explain the denominators.
+Switch between **Personal commutes** and **Historical routes** at `/analytics`. For the archive, use `GET /api/v1/analytics/archive/coverage` and `GET /api/v1/analytics/archive?origin=ASD&destination=UT&from={from}&to={to}` after signing in. Use the inclusive dates returned by coverage or a smaller range. The initial report covers the full imported span. These records describe direct train services and are independent of personal journeys. [Archive methods and limitations](docs/architecture.md#railway-archive) explain the denominators.
 
-Signed-in clients can request `GET /api/v1/analytics/overview`, `GET /api/v1/commutes/{id}/analytics` or `GET /api/v1/commutes/{id}/analytics/trends`. Optional `from` and `to` dates use YYYY-MM-DD and include both endpoints in Europe/Amsterdam. The default is 30 days ending today. The maximum is 366 days.
+Signed-in clients can request `GET /api/v1/analytics/overview`, `GET /api/v1/commutes/{id}/analytics` or `GET /api/v1/commutes/{id}/analytics/trends`. Optional `from` and `to` dates use YYYY-MM-DD and include both endpoints in Europe/Amsterdam. Personal analytics defaults to 30 days ending today and allows up to 366 days.
 
 For personal analytics, only past planned departures with journey identifiers qualify. Counts describe monitored departures. No provider confirms whether a passenger travelled or the actual arrival time. Empty metrics return null when there is no denominator. See [metric definitions and limitations](docs/architecture.md#historical-analytics).
 

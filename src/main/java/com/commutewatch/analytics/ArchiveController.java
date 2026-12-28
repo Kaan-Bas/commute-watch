@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -21,14 +23,19 @@ class ArchiveController {
     }
 
     @GetMapping("/coverage")
-    Coverage coverage() {
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Coverage coverage() {
         var stations = db.query("""
                 SELECT station_code, min(station_name) AS name FROM commutewatch.archive_stops
                 GROUP BY station_code ORDER BY name
                 """, (rs, i) -> new Station(rs.getString(1), rs.getString(2)));
         return db.queryForObject("""
-                SELECT min(service_date),max(service_date),count(DISTINCT service_date),count(*)
-                FROM commutewatch.archive_stops
+                SELECT min(service_date), max(service_date), count(*), coalesce(sum(stops), 0)
+                FROM (
+                    SELECT service_date, count(*) AS stops
+                    FROM commutewatch.archive_stops
+                    GROUP BY service_date
+                ) AS days
                 """, (rs, i) -> new Coverage(rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class),
                 rs.getInt(3), rs.getLong(4), stations));
     }

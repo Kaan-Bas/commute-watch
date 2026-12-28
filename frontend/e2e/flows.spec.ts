@@ -57,9 +57,9 @@ async function fixtures(page: Page) {
     if (path === '/features') return send({ simulator: true })
     if (path === '/analytics/archive/coverage')
       return send({
-        days: 7,
-        stops: 10,
-        from: '2026-11-02',
+        days: 400,
+        stops: 1234567,
+        from: '2025-10-05',
         to: '2026-11-08',
         stations: [origin, destination],
       })
@@ -272,6 +272,22 @@ test('explores historical services and a simulated outage without a saved commut
   await page.getByText('Explore train archive').click()
   await expect(page.getByText('No direct services found')).toBeVisible()
   await expect(page.getByText('CC BY 4.0')).toBeVisible()
+  await expect(page.getByText(/1,234,567 imported stops/)).toBeVisible()
+  const start = page.getByLabel('Start date')
+  const end = page.getByLabel('End date')
+  await expect(start).toHaveValue('2025-10-05')
+  await expect(end).toHaveValue('2026-11-08')
+  for (const field of [start, end]) {
+    await expect(field).toHaveAttribute('min', '2025-10-05')
+    await expect(field).toHaveAttribute('max', '2026-11-08')
+  }
+  await start.fill('2025-10-04')
+  await expect(page.getByText(/within the imported period/)).toBeVisible()
+  await start.fill('2026-02-01')
+  const query = page.waitForRequest(/analytics\/archive\?.*from=2026-02-01&to=2026-02-01/)
+  await end.fill('2026-02-01')
+  await query
+  await expect(page.getByText('No direct services found')).toBeVisible()
   await expect(page.getByLabel('From', { exact: true })).toHaveValue('Amsterdam Centraal')
   await page.getByLabel('From', { exact: true }).fill('Utr')
   await page.getByRole('button', { name: /Utrecht Centraal/ }).click()

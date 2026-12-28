@@ -4,7 +4,7 @@ import { Database, CalendarRange } from 'lucide-react'
 import type { Coverage, Report } from '../shared/models'
 import { resource } from '../shared/api'
 import { Empty, ErrorBox, Loading } from '../shared/ui'
-import { date, shift } from '../shared/time'
+import { date } from '../shared/time'
 import { Stations, pairError, type PairValue } from '../travel/Stations'
 import { Metrics } from './Metrics'
 
@@ -25,7 +25,7 @@ function attribution() {
   )
 }
 export function Archive(props: Props) {
-  const data = useQuery({ ...resource<Coverage>('/analytics/archive/coverage'), staleTime: 300000 })
+  const data = useQuery({ ...resource<Coverage>('/analytics/archive/coverage'), staleTime: 0 })
   return (
     <>
       {data.error ? (
@@ -53,15 +53,9 @@ function RouteReport({ coverage: c, charts: Charts }: Props & { coverage: Covera
     c.stations.find((s) => s.code === 'UT') ?? null,
   ])
   const [to, setTo] = useState(c.to!)
-  const [from, setFrom] = useState(c.from! < shift(to, -29) ? shift(to, -29) : c.from!)
+  const [from, setFrom] = useState(c.from!)
   const message = pairError(pair)
-  const valid =
-    !!from &&
-    !!to &&
-    from <= to &&
-    from >= c.from! &&
-    to <= c.to! &&
-    Date.parse(to) - Date.parse(from) < 366 * 86400000
+  const valid = !!from && !!to && from <= to && from >= c.from! && to <= c.to!
   const params = new URLSearchParams({
     origin: pair[0]?.code ?? '',
     destination: pair[1]?.code ?? '',
@@ -75,14 +69,15 @@ function RouteReport({ coverage: c, charts: Charts }: Props & { coverage: Covera
   return (
     <>
       <section className="card stack archive">
-        <div className="bar">
+        <div className="bar wrap">
           <h2 className="flex items-center gap-2">
             <Database />
             Train archive
           </h2>
-          <small className="inline-flex items-center gap-2">
+          <small className="inline-flex flex-wrap items-center gap-2">
             <CalendarRange />
             {display(c.from!)} – {display(c.to!)} · {c.days} service days
+            <span>· {c.stops.toLocaleString('en-GB')} imported stops</span>
           </small>
         </div>
         <Stations catalogue={c.stations} pair={pair} set={setPair} />
@@ -111,7 +106,7 @@ function RouteReport({ coverage: c, charts: Charts }: Props & { coverage: Covera
         {attribution()}
       </section>
       {!valid ? (
-        <p role="alert">Select 1–366 days within the imported period.</p>
+        <p role="alert">Select a start and end date in order within the imported period.</p>
       ) : message ? (
         <p>{message}</p>
       ) : q.error ? (
