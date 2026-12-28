@@ -14,6 +14,9 @@ services:
       SERVER_SERVLET_SESSION_COOKIE_NAME: CW_DEMO_SESSION
       MONITOR_RAIN_MM: "5"
       SMTP_ENABLED: "false"
+      SMTP_USERNAME: !reset null
+      SMTP_PASSWORD: !reset null
+      SMTP_FROM: !reset null
       RETENTION_ENABLED: "false"
       MONITOR_ENABLED: "false"
 volumes:

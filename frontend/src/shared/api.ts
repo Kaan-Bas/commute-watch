@@ -97,7 +97,7 @@ export function refresh() {
   return client.invalidateQueries({
     predicate: (q) =>
       q.queryKey[0] === 'commutes' ||
-      /^\/(commutes|analytics|notifications|alerts)/.test(String(q.queryKey[0])),
+      /^\/(commutes|analytics\/overview|notifications|alerts)/.test(String(q.queryKey[0])),
   })
 }
 export const features = {

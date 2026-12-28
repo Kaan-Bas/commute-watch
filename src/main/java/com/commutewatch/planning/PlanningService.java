@@ -46,7 +46,9 @@ public class PlanningService {
         }
 
         try {
-            var trips = client.trips(origin, destination, departure);
+            var trips = client.trips(origin, destination, departure).stream()
+                    .filter(trip -> trip.service() != Trip.Service.IMPOSSIBLE_TRANSFER)
+                    .toList();
             if (!trips.isEmpty()) {
                 return trips;
             }

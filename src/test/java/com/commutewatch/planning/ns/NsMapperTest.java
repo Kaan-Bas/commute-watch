@@ -17,6 +17,20 @@ class NsMapperTest {
     private final NsMapper mapper = new NsMapper(JsonMapper.builder().build());
 
     @Test
+    void doesNotInferLiveDataFromTimetableValuesOrUnrecognizedStatuses() throws IOException {
+        var response = new String(fixture("trips"), StandardCharsets.UTF_8)
+                .replace("\"realtime\": true", "\"realtime\": false").replace("NORMAL", "UNKNOWN");
+        var trip = mapper.trips(response.getBytes(StandardCharsets.UTF_8)).getFirst();
+        assertNull(trip.cancelled());
+        assertNull(trip.updatedDurationMinutes());
+        var departure = trip.legs().getFirst().departure();
+        assertNotNull(departure.plannedTime());
+        assertNull(departure.updatedTime());
+        assertNull(departure.updatedPlatform());
+        assertNull(departure.delaySeconds());
+    }
+
+    @Test
     void distinguishesAnImpossibleTransferFromCancellation() throws IOException {
         var response = new String(fixture("trips"), StandardCharsets.UTF_8).replace("NORMAL", "CHANGE_NOT_POSSIBLE");
         var trip = mapper.trips(response.getBytes(StandardCharsets.UTF_8)).getFirst();

@@ -78,12 +78,14 @@ class NsMapper {
             require(journey.transfers() == null || journey.transfers() >= 0);
             require(journey.plannedDurationInMinutes() == null || journey.plannedDurationInMinutes() >= 0);
             require(journey.actualDurationInMinutes() == null || journey.actualDurationInMinutes() >= 0);
-            var legs = journey.legs().stream().map(this::leg).toList();
-            Boolean cancelled = journey.status() == null ? null : "CANCELLED".equals(journey.status());
-            // NS can put the planned duration in the actual field for timetable-only advice.
-            Long updatedDuration = Boolean.FALSE.equals(journey.realtime()) ? null : journey.actualDurationInMinutes();
+            // Timetable-only responses can repeat planned values in the actual fields.
+            boolean timetable = Boolean.FALSE.equals(journey.realtime());
+            var legs = journey.legs().stream().map(leg -> leg(leg, timetable)).toList();
+            var service = service(journey.status());
+            Boolean cancelled = service == Trip.Service.UNCERTAIN ? null : service == Trip.Service.CANCELLED;
+            Long updatedDuration = timetable ? null : journey.actualDurationInMinutes();
             results.add(new Trip(journey.plannedDurationInMinutes(), updatedDuration,
-                    journey.transfers(), cancelled, legs, journey.realtime(), service(journey.status())));
+                    journey.transfers(), cancelled, legs, journey.realtime(), service));
         }
     }
 
@@ -98,24 +100,24 @@ class NsMapper {
         };
     }
 
-    private Trip.Leg leg(NsContracts.Leg leg) {
+    private Trip.Leg leg(NsContracts.Leg leg, boolean timetable) {
         require(leg != null);
         var product = leg.product();
         String trainType = product != null && "TRAIN".equals(product.type()) ? product.categoryCode() : null;
         var stops = leg.stops() == null ? List.<String>of() : leg.stops().stream()
                 .filter(s -> s != null && hasText(s.uicCode())).map(NsContracts.Stop::uicCode).toList();
-        return new Trip.Leg(stop(leg.origin()), stop(leg.destination()), trainType,
+        return new Trip.Leg(stop(leg.origin(), timetable), stop(leg.destination(), timetable), trainType,
                 leg.cancelled(), leg.partCancelled(), stops);
     }
 
-    private Trip.Stop stop(NsContracts.Endpoint endpoint) {
+    private Trip.Stop stop(NsContracts.Endpoint endpoint, boolean timetable) {
         require(endpoint != null && (hasText(endpoint.stationCode()) || hasText(endpoint.name())));
         var planned = NsTime.parse(endpoint.plannedDateTime());
-        var updated = NsTime.parse(endpoint.actualDateTime());
+        var updated = timetable ? null : NsTime.parse(endpoint.actualDateTime());
         Long delay = planned == null || updated == null ? null : Duration.between(planned, updated).getSeconds();
         String code = hasText(endpoint.stationCode()) ? endpoint.stationCode().toUpperCase(Locale.ROOT) : null;
         return new Trip.Stop(code, endpoint.name(), planned, updated, delay,
-                endpoint.plannedTrack(), endpoint.actualTrack());
+                endpoint.plannedTrack(), timetable ? null : endpoint.actualTrack());
     }
 
     private static boolean hasText(String value) {

@@ -19,6 +19,17 @@ class PlanningServiceTest {
     private final NsClient client = mock(NsClient.class);
     private final PlanningService service = new PlanningService(client);
 
+    @Test
+    void excludesImpossibleTransfersWithoutHidingReportedCancellations() {
+        var time = OffsetDateTime.parse("2026-03-29T01:55:00+01:00");
+        var broken = mock(Trip.class);
+        var cancelled = mock(Trip.class);
+        when(broken.service()).thenReturn(Trip.Service.IMPOSSIBLE_TRANSFER);
+        when(cancelled.service()).thenReturn(Trip.Service.CANCELLED);
+        when(client.trips("ASD", "UT", time)).thenReturn(List.of(broken, cancelled));
+        assertEquals(List.of(cancelled), service.trips("ASD", "UT", time.toString()));
+    }
+
     @ParameterizedTest
     @CsvSource({
             "2026-03-29T00:55:00Z, 2026-03-29T01:55:00+01:00",

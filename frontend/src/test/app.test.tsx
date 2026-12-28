@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { App } from '../App'
-import { client, get } from '../shared/api'
+import { client, get, refresh } from '../shared/api'
 import { instant } from '../shared/time'
 import { Editor } from '../commutes/Commutes'
 import Analytics from '../analytics/Analytics'
@@ -95,6 +95,22 @@ it('updates the inbox after reading a notification', async () => {
   await userEvent.click(await screen.findByText('Mark as read'))
   expect(await screen.findByText('0 unread notifications')).toBeVisible()
   expect(screen.queryByText('Mark as read')).toBeNull()
+})
+it('refreshes personal reports without rescanning the shared railway archive', async () => {
+  const keys = [
+    '/analytics/overview',
+    '/commutes/c/analytics',
+    '/analytics/archive/coverage',
+    '/analytics/archive?origin=ASD',
+  ]
+  for (const key of keys) client.setQueryData([key], {})
+  await refresh()
+  expect(keys.map((key) => client.getQueryState([key])?.isInvalidated)).toEqual([
+    true,
+    true,
+    false,
+    false,
+  ])
 })
 it('matches Amsterdam DST gap and overlap rules', () => {
   expect(instant('2026-03-29', '02:30').toISOString()).toBe('2026-03-29T01:30:00.000Z')
