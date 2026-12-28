@@ -1,15 +1,19 @@
 @import 'tailwindcss';
 @theme {
   --font-sans: 'Inter Variable', sans-serif;
-  --color-ink: #132745;
-  --color-action: #165ce5;
-  --color-muted: #596b83;
-  --color-stroke: #dfe6f0;
+  --color-ink: #272b36;
+  --color-gold: #ffce24;
+  --color-gold-soft: #fff3bf;
+  --color-gold-edge: #e7c04c;
+  --color-gold-deep: #976b00;
+  --color-action: #795600;
+  --color-muted: #565967;
+  --color-stroke: #e3e3df;
 }
 @layer base {
   :root {
     color: var(--color-ink);
-    background: #f5f8fc;
+    background: #f7f7f5;
     font-size: 15px;
     line-height: 1.55;
     font-family: var(--font-sans);
@@ -63,7 +67,7 @@
   }
   summary::after {
     content: '';
-    border: solid #516781;
+    border: solid #565967;
     border-width: 0 2px 2px 0;
     transform: rotate(45deg);
     width: 9px;
@@ -90,7 +94,7 @@
   summary:focus-visible,
   input:focus-visible,
   select:focus-visible {
-    outline: 3px solid #6fa7ff;
+    outline: 3px solid var(--color-gold-deep);
     outline-offset: 3px;
   }
   svg {
@@ -104,7 +108,7 @@
   label,
   legend {
     display: block;
-    color: #233854;
+    color: var(--color-ink);
     font-size: 0.92rem;
     font-weight: 570;
     min-width: 0;
@@ -113,7 +117,7 @@
   select {
     margin-top: 7px;
     background: white;
-    border: 1px solid #cdd7e6;
+    border: 1px solid #cdcfce;
     border-radius: 9px;
     color: var(--color-ink);
     height: 45px;
@@ -125,10 +129,10 @@
     font-size: 0.97rem;
   }
   input::placeholder {
-    color: #8190a6;
+    color: #70727b;
   }
   input[type='checkbox'] {
-    accent-color: var(--color-action);
+    accent-color: var(--color-gold);
     width: 18px;
     height: 18px;
   }
@@ -166,7 +170,7 @@
 .btn,
 .icon {
   background: white;
-  border: 1px solid #d5deeb;
+  border: 1px solid #e3e3df;
   border-radius: 9px;
   padding: 10px 16px;
   font-weight: 600;
@@ -176,17 +180,17 @@
 }
 .btn:hover,
 .icon:hover {
-  background: #edf4ff;
-  border-color: #acc8f5;
+  background: var(--color-gold-soft);
+  border-color: var(--color-gold-edge);
 }
 .btn.primary {
-  background: var(--color-action);
+  background: var(--color-gold);
   border-color: transparent;
-  color: white;
-  box-shadow: 0 2px 4px #0f44971a;
+  color: var(--color-ink);
+  box-shadow: 0 2px 4px #865c001a;
 }
 .btn.primary:hover {
-  background: #114ac1;
+  background: #edb900;
 }
 .btn.danger {
   color: #b52f42;
@@ -198,7 +202,7 @@
   height: 17px;
 }
 .link {
-  color: #155ae1;
+  color: var(--color-action);
   font-weight: 610;
   font-size: 0.9rem;
   gap: 5px;
@@ -206,13 +210,13 @@
 .link:hover,
 .message-title:hover,
 a.row:hover {
-  color: #1347b7;
+  color: #534008;
   text-decoration: underline;
 }
 .icon {
   padding: 9px;
   min-width: 41px;
-  color: #425675;
+  color: var(--color-muted);
 }
 .stack,
 .content {
@@ -261,7 +265,7 @@ a.row:hover {
 .row,
 .message {
   margin-top: 17px;
-  border-top: 1px solid #ebeff5;
+  border-top: 1px solid var(--color-stroke);
   padding-top: 17px;
   font-size: 0.94rem;
 }
@@ -287,8 +291,8 @@ a.row:hover {
 }
 .tip.advice {
   display: flex;
-  color: #174eae;
-  background: #eef5ff;
+  color: var(--color-action);
+  background: var(--color-gold-soft);
 }
 .empty {
   display: flex;
@@ -298,13 +302,13 @@ a.row:hover {
   text-align: center;
   align-items: center;
   padding: 42px 10px;
-  color: #60718a;
+  color: #626674;
   font-size: 0.95rem;
 }
 .empty svg.lucide {
   width: 32px;
   height: 32px;
-  color: #8296b2;
+  color: #626674;
 }
 .error svg.lucide {
   width: 17px;
@@ -320,7 +324,7 @@ a.row:hover {
   width: 35px;
 }
 .brand span {
-  color: var(--color-action);
+  color: var(--color-gold-deep);
 }
 .auth {
   display: grid;
@@ -373,7 +377,7 @@ a.row:hover {
   right: 4px;
   top: 11px;
   padding: 10px;
-  color: #637795;
+  color: #626674;
 }
 .auth aside {
   position: relative;
@@ -381,11 +385,11 @@ a.row:hover {
   border-radius: 24px;
   overflow: hidden;
   padding: clamp(32px, 5vw, 100px);
-  background: #92c8ff;
+  background: #ffdf72;
   min-height: 660px;
 }
 .auth aside h2 {
-  color: #0b325e;
+  color: #272b36;
   font-size: clamp(2.4rem, 3.8vw, 5.2rem);
   line-height: 1.06;
   font-weight: 750;
@@ -393,7 +397,7 @@ a.row:hover {
 }
 .auth aside p {
   max-width: 385px;
-  color: #234e78;
+  color: var(--color-muted);
   font-size: 1.07rem;
   margin-top: 18px;
   line-height: 1.55;
@@ -432,7 +436,7 @@ a.row:hover {
 }
 .sidebar nav small {
   display: block;
-  color: #718299;
+  color: #626674;
   text-transform: uppercase;
   letter-spacing: 0.11em;
   font-weight: 670;
@@ -448,7 +452,7 @@ a.row:hover {
   display: flex;
   gap: 13px;
   align-items: center;
-  color: #455976;
+  color: var(--color-muted);
   font-size: 0.96rem;
   font-weight: 530;
   padding: 13px 15px;
@@ -456,11 +460,11 @@ a.row:hover {
   border-radius: 10px;
 }
 .sidebar nav a:hover {
-  background: #f6f9fc;
+  background: #f5f5f1;
 }
 .sidebar nav a.active {
-  background: #eaf2ff;
-  color: #115de8;
+  background: var(--color-gold);
+  color: var(--color-ink);
   font-weight: 645;
 }
 .avatar,
@@ -468,8 +472,8 @@ a.row:hover {
   border-radius: 50%;
   width: 38px;
   height: 38px;
-  background: #dceaff;
-  color: #185bcc;
+  background: #ffe89a;
+  color: var(--color-action);
   font-size: 0.87rem;
   font-weight: 700;
   flex-shrink: 0;
@@ -511,7 +515,7 @@ a.row:hover {
   align-items: center;
   gap: 9px;
   font-size: 0.88rem;
-  color: #596b83;
+  color: var(--color-muted);
   padding-right: 20px;
   border-right: 1px solid var(--color-stroke);
 }
@@ -521,10 +525,14 @@ a.row:hover {
   margin: auto;
   gap: 24px;
 }
+.sidebar nav a.active .dot {
+  background: var(--color-ink);
+  color: var(--color-gold);
+}
 .dot {
   margin-left: auto;
-  background: #175ee9;
-  color: white;
+  background: var(--color-gold);
+  color: var(--color-ink);
   font-size: 11px;
   min-width: 21px;
   height: 21px;
@@ -545,7 +553,7 @@ a.row:hover {
 }
 .message i,
 .top i {
-  background: #1663f2;
+  background: var(--color-gold);
   width: 8px;
   height: 8px;
   display: inline-block;
@@ -559,11 +567,11 @@ a.row:hover {
   box-shadow: 0 0 0 2px white;
 }
 .hero {
-  background: #e5f2ff;
+  background: #fff8dc;
   isolation: isolate;
   position: relative;
   overflow: hidden;
-  border-color: #cfe3fd;
+  border-color: var(--color-gold-edge);
   padding: 30px 34px;
 }
 .hero > div {
@@ -580,12 +588,12 @@ a.row:hover {
   font-size: 0.74rem;
   letter-spacing: 0.09em;
   font-weight: 700;
-  color: #215bba;
+  color: var(--color-action);
   text-transform: uppercase;
 }
 .hero p {
   max-width: 390px;
-  color: #405978;
+  color: var(--color-muted);
 }
 .hero .btn {
   margin-top: 20px;
@@ -652,9 +660,9 @@ a.row:hover {
   height: 43px;
   border-radius: 12px;
 }
-.symbol.blue {
-  background: #e9f2ff;
-  color: #135ee0;
+.symbol.gold {
+  background: var(--color-gold-soft);
+  color: var(--color-action);
 }
 .symbol.green,
 .badge.normal,
@@ -668,8 +676,8 @@ a.row:hover {
 .badge.warning,
 .badge.works,
 .badge.delayed {
-  background: #fff3dc;
-  color: #a35407;
+  background: #ffecda;
+  color: #914312;
 }
 .symbol.violet {
   background: #f0edff;
@@ -684,8 +692,8 @@ a.row:hover {
   color: #bc3546;
 }
 .badge {
-  background: #edf2f8;
-  color: #4f627d;
+  background: #f5f5f1;
+  color: var(--color-muted);
   font-size: 0.78rem;
   border-radius: 7px;
   padding: 5px 10px;
@@ -698,7 +706,7 @@ a.row:hover {
   gap: 12px;
 }
 .pair svg {
-  color: #3976d8;
+  color: var(--color-gold-deep);
 }
 .filters {
   align-items: flex-end;
@@ -730,7 +738,7 @@ a.row:hover {
   position: absolute;
   left: 11px;
   top: 20px;
-  color: #60718a;
+  color: #626674;
 }
 .results {
   position: absolute;
@@ -755,7 +763,7 @@ a.row:hover {
 }
 .results button:hover,
 .results button:focus-visible {
-  background: #e9f2ff;
+  background: var(--color-gold-soft);
 }
 .days {
   display: flex;
@@ -765,7 +773,7 @@ a.row:hover {
 }
 .days label {
   position: relative;
-  border: 1px solid #d3deec;
+  border: 1px solid #e3e3df;
   border-radius: 9px;
   padding: 10px 16px;
   cursor: pointer;
@@ -775,12 +783,12 @@ a.row:hover {
   opacity: 0;
 }
 .days label:has(:checked) {
-  background: #eaf2ff;
-  color: #1558d7;
-  border-color: #9bbdf5;
+  background: var(--color-gold-soft);
+  color: var(--color-action);
+  border-color: var(--color-gold-edge);
 }
 .days label:focus-within {
-  outline: 2px solid #156ae7;
+  outline: 2px solid var(--color-gold-deep);
 }
 .check {
   cursor: pointer;
@@ -800,14 +808,17 @@ a.row:hover {
 .weather p {
   font-size: 0.86rem;
 }
+.chart .recharts-legend-item-text {
+  color: var(--color-ink) !important;
+}
 .chart {
   width: 100%;
   height: 265px;
-  color: #5a6c85;
+  color: #626674;
   font-size: 0.8rem;
 }
 article:target {
-  border-color: #4580ed;
+  border-color: var(--color-gold-deep);
   scroll-margin-top: 24px;
 }
 .mobile {
@@ -1064,10 +1075,10 @@ article:target {
   padding: 15px;
 }
 .scenarios button[aria-pressed='true'] {
-  background: #edf5ff;
-  border-color: #2467e7;
-  color: #1253cb;
-  box-shadow: inset 0 0 0 1px #2467e7;
+  background: var(--color-gold-soft);
+  border-color: var(--color-gold-deep);
+  color: var(--color-action);
+  box-shadow: inset 0 0 0 1px var(--color-gold-deep);
 }
 .simulation {
   display: inline-flex;

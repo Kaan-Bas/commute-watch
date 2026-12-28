@@ -18,7 +18,7 @@ export function Metrics({
       archive ? 'Train services' : 'Journeys',
       m.journeys,
       CalendarCheck,
-      'blue',
+      'gold',
       archive ? 'Direct services' : 'Unique departures',
     ],
     ['Avg. delay', number(m.averageDelay, ' min'), Timer, 'amber', m.delaySamples + sample],
@@ -30,7 +30,7 @@ export function Metrics({
       'violet',
       m.reliabilitySamples + (archive ? ' services' : ' journeys'),
     ],
-    ['Max. delay', number(m.maximumDelay, ' min'), Timer, 'blue', m.delaySamples + sample],
+    ['Max. delay', number(m.maximumDelay, ' min'), Timer, 'gold', m.delaySamples + sample],
     [
       'Cancellations',
       number(m.cancellationPercent, '%'),

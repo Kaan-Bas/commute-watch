@@ -37,7 +37,7 @@ export default function Charts({ report: r }: { report: Report }) {
           <div className="chart" role="group" aria-label="Average delay in minutes by day">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={daily} margin={{ top: 18, right: 16, left: -23, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="#e7edf5" />
+                <CartesianGrid vertical={false} stroke="var(--color-stroke)" />
                 <XAxis dataKey="label" minTickGap={30} />
                 <YAxis />
                 <Tooltip />
@@ -46,7 +46,7 @@ export default function Charts({ report: r }: { report: Report }) {
                   dataKey="averageDelay"
                   name="Avg. delay"
                   unit=" min"
-                  stroke="#2266ee"
+                  stroke="var(--color-gold-deep)"
                   strokeWidth={3}
                   dot={daily.length > 31 ? false : { r: 3 }}
                   isAnimationActive={false}
@@ -67,7 +67,7 @@ export default function Charts({ report: r }: { report: Report }) {
           >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={weekly} margin={{ top: 18, left: -23 }}>
-                <CartesianGrid vertical={false} stroke="#e7edf5" />
+                <CartesianGrid vertical={false} stroke="var(--color-stroke)" />
                 <XAxis dataKey="label" />
                 <YAxis allowDecimals={false} />
                 <Legend itemSorter={null} />
@@ -84,7 +84,7 @@ export default function Charts({ report: r }: { report: Report }) {
                   dataKey="late"
                   name="Up to 5 min"
                   stackId="a"
-                  fill="#3676ed"
+                  fill="var(--color-gold)"
                   maxBarSize={38}
                   isAnimationActive={false}
                 />
@@ -92,7 +92,7 @@ export default function Charts({ report: r }: { report: Report }) {
                   dataKey="overFive"
                   name="Over 5 min"
                   stackId="a"
-                  fill="#ef9241"
+                  fill="#cf592c"
                   maxBarSize={38}
                   isAnimationActive={false}
                 />

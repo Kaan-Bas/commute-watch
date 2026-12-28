@@ -9,17 +9,17 @@ export default function Scene({ banner = false }: { banner?: boolean }) {
     >
       <defs>
         <linearGradient id="sky" x2="0" y2="1">
-          <stop stopColor="#92c8ff" />
-          <stop offset="1" stopColor="#e2f5fc" />
+          <stop stopColor="#ffdf72" />
+          <stop offset="1" stopColor="#fff9df" />
         </linearGradient>
         <g id="tree">
-          <path d="M0 0v-29" stroke="#154472" strokeWidth="4" />
+          <path d="M0 0v-29" stroke="#383a3c" strokeWidth="4" />
           <path d="M0-12q-19-2-11-26q12-35 22 0q8 24-11 26" fill="#287982" />
           <path d="M0-12v-41q21 35 0 41" fill="#145e72" />
         </g>
         <g id="blade">
-          <path d="M0 0V-101" stroke="#194367" strokeWidth="4" />
-          <path d="M-17-97H0v69h-17z" fill="#265277" />
+          <path d="M0 0V-101" stroke="#403926" strokeWidth="4" />
+          <path d="M-17-97H0v69h-17z" fill="#4d4d47" />
           {Array.from({ length: 8 }, (_, i) => (
             <path key={i} d={'M-15 ' + (-94 + i * 8) + 'h12'} stroke="#a9ccdb" strokeWidth="4" />
           ))}
@@ -31,7 +31,7 @@ export default function Scene({ banner = false }: { banner?: boolean }) {
             <path
               key={n}
               d={'M6 ' + (-52 + n * 16) + 'h5v10H6zm9 0h4v10h-4zm8 0h5v10h-5z'}
-              fill="#234e78"
+              fill="#514637"
             />
           ))}
         </g>
@@ -40,18 +40,18 @@ export default function Scene({ banner = false }: { banner?: boolean }) {
         </g>
       </defs>
       <path fill="url(#sky)" d="M0 0h760v415H0z" />
-      <circle cx="545" cy="214" r="79" fill="#ffdb83" />
+      <circle cx="545" cy="214" r="79" fill="#ffbd16" />
       <g opacity=".87">
         <use href="#cloud" transform="translate(408 236) scale(1.16)" />
         <use href="#cloud" transform="translate(-60 204) scale(1.9)" />
         <use href="#cloud" transform="translate(216 259) scale(.8)" />
         <use href="#cloud" transform="translate(626 158) scale(1.6)" />
       </g>
-      <g stroke="#24558b" strokeWidth="2.6" fill="none" strokeLinecap="round">
+      <g stroke="#54452f" strokeWidth="2.6" fill="none" strokeLinecap="round">
         <path d="M322 135q11 0 16 9q6-10 18-11m12 30q8-1 13 6q6-9 13-9m-104 16q9-2 14 5q4-8 12-8" />
       </g>
       <path
-        fill="#9abed9"
+        fill="#ddbf82"
         d="M0 351v-65l49-31 50 54 46-31 28 14h80v-26h16v-25h10v-14l7-57 7 57v14h9v25h13v30l42-14 40 30 55-57 26 18 42-19 38 29h202v82z"
       />
       <g>
@@ -59,7 +59,7 @@ export default function Scene({ banner = false }: { banner?: boolean }) {
           <use
             key={i}
             href="#house"
-            color={['#6297c1', '#e99a61', '#356797', '#f3be89', '#568cb0', '#4379a8'][i % 6]}
+            color={['#d49145', '#e99a61', '#5b6265', '#f3be89', '#b7824e', '#927250'][i % 6]}
             transform={
               'translate(' + (i * 35 - 10) + ' 347) scale(1 ' + (0.88 + ((i * 7) % 5) * 0.11) + ')'
             }
@@ -71,7 +71,7 @@ export default function Scene({ banner = false }: { banner?: boolean }) {
         <path fill="#965a48" d="M-18 5h36l18 90h-70Z" />
         <path fill="#d57e52" d="M-18 5H0l-4 90h-30z" />
         <path
-          fill="#214566"
+          fill="#443c38"
           d="M-25 8l6-15 18-13L20-6 26 8zm-20 50h88l-9 9h-72zM-8 78H6v17H-8zm-2-46h9v14h-9z"
         />
         <g transform="rotate(32)">
@@ -95,8 +95,8 @@ export default function Scene({ banner = false }: { banner?: boolean }) {
           }
         />
       ))}
-      <path d="M0 362h760v278H0z" fill="#74b9dd" />
-      <path d="M0 472l760-57v99L0 610z" fill="#347baa" />
+      <path d="M0 362h760v278H0z" fill="#87b9b3" />
+      <path d="M0 472l760-57v99L0 610z" fill="#4d8c8d" />
       {Array.from({ length: 62 }, (_, i) => (
         <rect
           key={i}
@@ -105,20 +105,20 @@ export default function Scene({ banner = false }: { banner?: boolean }) {
           width={(i % 8) * 10 + 12}
           height={(i % 4) + 1}
           rx="2"
-          fill={i % 2 ? '#b7e7ef' : '#3e94c6'}
+          fill={i % 2 ? '#d3e6cf' : '#609e9e'}
         />
       ))}
-      <path fill="#204670" d="M0 435l760-58v61L0 515z" />
-      <path fill="#142f56" d="M0 478l760-62v12L0 499z" />
+      <path fill="#434750" d="M0 435l760-58v61L0 515z" />
+      <path fill="#292d37" d="M0 478l760-62v12L0 499z" />
       {[58, 365, 635].map((x) => (
         <g key={x} transform={'translate(' + x + ' ' + (478 - x * 0.09) + ')'}>
-          <path fill="#265780" d="M0 0h70l-13 25v70H14V25Z" />
-          <path fill="#163a65" d="M0 0h29l8 25v70H14V25Z" />
-          <path fill="#4a8fbc" d="M8 95h61l-9 7H-3z" />
+          <path fill="#59616a" d="M0 0h70l-13 25v70H14V25Z" />
+          <path fill="#343a48" d="M0 0h29l8 25v70H14V25Z" />
+          <path fill="#98a8a2" d="M8 95h61l-9 7H-3z" />
         </g>
       ))}
-      <path d="M0 455l760-61" stroke="#142f56" strokeWidth="12" />
-      <g stroke="#254672" fill="none">
+      <path d="M0 455l760-61" stroke="#292d37" strokeWidth="12" />
+      <g stroke="#444958" fill="none">
         <path
           d="M25 446V191h15v255M738 380V219h-8v161M40 195Q313 250 730 227M39 219L730 233M40 225l50-1-50-24"
           strokeWidth="3"
@@ -128,9 +128,9 @@ export default function Scene({ banner = false }: { banner?: boolean }) {
       <g transform="matrix(1 -.072 0 1 77 272)">
         <path d="M29 163h700" stroke="#152d52" strokeWidth="19" strokeDasharray="82 14" />
         <path d="M13 160Q-11 113 35 32Q53 3 98 7l622 42v108z" fill="#fcfdff" />
-        <path d="M80 9l84-8 553 42v9z" fill="#90b2d8" />
-        <path d="M134 22l586 40v53l-586-4Z" fill="#1541a0" />
-        <path d="M131 131l589-4v12l-590 6z" fill="#1c70ed" />
+        <path d="M80 9l84-8 553 42v9z" fill="#c0bba9" />
+        <path d="M134 22l586 40v53l-586-4Z" fill="#393e4a" />
+        <path d="M131 131l589-4v12l-590 6z" fill="#ffbf00" />
         {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
           <g
             key={i}
@@ -146,31 +146,31 @@ export default function Scene({ banner = false }: { banner?: boolean }) {
           >
             {i === 0 || i === 4 || i === 6 ? (
               <>
-                <rect width="43" height="117" y="-3" rx="4" fill="#2479f4" />
-                <rect x="7" y="9" width="29" height="56" rx="5" fill="#122d60" />
-                <path stroke="#133d93" strokeWidth="2" d="M21 0v114" />
+                <rect width="43" height="117" y="-3" rx="4" fill="#ffce24" />
+                <rect x="7" y="9" width="29" height="56" rx="5" fill="#2b313e" />
+                <path stroke="#a2750e" strokeWidth="2" d="M21 0v114" />
               </>
             ) : (
               <>
-                <rect width="54" height="61" rx="6" fill="#0b2752" />
-                <path d="M4 5h43L6 46z" fill="#214775" />
+                <rect width="54" height="61" rx="6" fill="#272c37" />
+                <path d="M4 5h43L6 46z" fill="#4b5462" />
               </>
             )}
           </g>
         ))}
-        <path fill="#aac7e5" d="M382 28l10 1v129h-10zM528 37h7v121h-7z" />
+        <path fill="#d8d1b9" d="M382 28l10 1v129h-10zM528 37h7v121h-7z" />
         <path
-          fill="#1769ee"
+          fill="#ffce24"
           d="M10 158Q-9 124 17 70L34 34Q45 9 81 7L114 9Q145 11 143 44L131 134Q128 161 104 163Z"
         />
         <path
-          fill="#102c58"
+          fill="#242a37"
           d="M12 109Q10 96 24 65l15-30q7-14 32-14l43 3q21 1 17 22l-12 55q-3 14-21 14H29q-14 0-17-6"
         />
-        <path fill="#2c5385" d="M24 88l21-48q5-10 17-10l45 2-51 56Z" />
-        <path d="M27 100l30-13m48 14-19-13" stroke="#749ec6" strokeWidth="3" />
+        <path fill="#4e5867" d="M24 88l21-48q5-10 17-10l45 2-51 56Z" />
+        <path d="M27 100l30-13m48 14-19-13" stroke="#b78720" strokeWidth="3" />
         <path d="M18 127l16 4m52 1 20-5" stroke="white" strokeWidth="7" strokeLinecap="round" />
-        <path d="M13 146h91l-7 15H20z" fill="#193c76" />
+        <path d="M13 146h91l-7 15H20z" fill="#373d47" />
         <rect x="44" y="146" width="25" height="20" rx="4" fill="#122949" />
       </g>
       <path d="M0 589Q154 511 364 640H0M760 510Q601 531 492 640h268" fill="#277975" />

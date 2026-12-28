@@ -75,7 +75,7 @@ export function Commutes() {
             <article key={c.id} className="card stack">
               <Link to={'/commutes/' + c.id} className="stack">
                 <h2 className="inline-flex items-center gap-3">
-                  <span className="symbol blue">
+                  <span className="symbol gold">
                     <TrainFront />
                   </span>
                   {c.name}
