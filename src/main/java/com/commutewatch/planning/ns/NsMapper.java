@@ -83,16 +83,29 @@ class NsMapper {
             // NS can put the planned duration in the actual field for timetable-only advice.
             Long updatedDuration = Boolean.FALSE.equals(journey.realtime()) ? null : journey.actualDurationInMinutes();
             results.add(new Trip(journey.plannedDurationInMinutes(), updatedDuration,
-                    journey.transfers(), cancelled, legs));
+                    journey.transfers(), cancelled, legs, journey.realtime(), service(journey.status())));
         }
+    }
+
+    private Trip.Service service(String status) {
+        return switch (status) {
+            case "NORMAL", "REPLACEMENT", "ADDITIONAL", "SPECIAL", "ALTERNATIVE_TRANSPORT" -> Trip.Service.AVAILABLE;
+            case "CANCELLED" -> Trip.Service.CANCELLED;
+            case "CHANGE_NOT_POSSIBLE" -> Trip.Service.IMPOSSIBLE_TRANSFER;
+            case "DISRUPTION" -> Trip.Service.DISRUPTED;
+            case "MAINTENANCE" -> Trip.Service.MAINTENANCE;
+            case null, default -> Trip.Service.UNCERTAIN;
+        };
     }
 
     private Trip.Leg leg(NsContracts.Leg leg) {
         require(leg != null);
         var product = leg.product();
         String trainType = product != null && "TRAIN".equals(product.type()) ? product.categoryCode() : null;
+        var stops = leg.stops() == null ? List.<String>of() : leg.stops().stream()
+                .filter(s -> s != null && hasText(s.uicCode())).map(NsContracts.Stop::uicCode).toList();
         return new Trip.Leg(stop(leg.origin()), stop(leg.destination()), trainType,
-                leg.cancelled(), leg.partCancelled());
+                leg.cancelled(), leg.partCancelled(), stops);
     }
 
     private Trip.Stop stop(NsContracts.Endpoint endpoint) {

@@ -20,7 +20,8 @@ final class NsContracts {
     record Journey(Long plannedDurationInMinutes, Long actualDurationInMinutes, Integer transfers,
                    Boolean realtime, String status, List<Leg> legs) {}
     record Leg(Endpoint origin, Endpoint destination, Product product, Boolean cancelled,
-               Boolean partCancelled) {}
+               Boolean partCancelled, List<Stop> stops) {}
+    record Stop(String uicCode) {}
     record Product(String type, String categoryCode) {}
     record Endpoint(String stationCode, String name, String plannedDateTime, String actualDateTime,
                     String plannedTrack, String actualTrack) {}

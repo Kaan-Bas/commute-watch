@@ -27,6 +27,22 @@ services:
       NS_BASE_URL: ${NS_BASE_URL:-https://gateway.apiportal.ns.nl}
       NS_CONNECT_TIMEOUT: ${NS_CONNECT_TIMEOUT:-2s}
       NS_READ_TIMEOUT: ${NS_READ_TIMEOUT:-5s}
+      WEATHER_BASE_URL: "${WEATHER_BASE_URL:-https://api.open-meteo.com}"
+      WEATHER_CONNECT_TIMEOUT: "${WEATHER_CONNECT_TIMEOUT:-2s}"
+      WEATHER_READ_TIMEOUT: "${WEATHER_READ_TIMEOUT:-5s}"
+      MONITOR_ENABLED: "${MONITOR_ENABLED:-true}"
+      MONITOR_INTERVAL: "${MONITOR_INTERVAL:-5m}"
+      MONITOR_BATCH_SIZE: "${MONITOR_BATCH_SIZE:-20}"
+      MONITOR_STALE_AFTER: "${MONITOR_STALE_AFTER:-15m}"
+      MONITOR_RAIN_MM: "${MONITOR_RAIN_MM:-5}"
+      MONITOR_WIND_KMH: "${MONITOR_WIND_KMH:-50}"
+      MONITOR_GUST_KMH: "${MONITOR_GUST_KMH:-75}"
+      SMTP_ENABLED: "${SMTP_ENABLED:-false}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USERNAME: "${SMTP_USERNAME:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
     depends_on:
       postgres:
         condition: service_healthy

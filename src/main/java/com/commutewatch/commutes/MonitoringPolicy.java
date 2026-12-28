@@ -12,7 +12,11 @@ public class MonitoringPolicy {
     private static final ZoneId AMSTERDAM = ZoneId.of("Europe/Amsterdam");
 
     public boolean shouldMonitor(boolean active, Schedule schedule, Instant now) {
-        if (!active || !schedule.enabled()) return false;
+        return active && target(schedule, now) != null;
+    }
+
+    public Instant target(Schedule schedule, Instant now) {
+        if (!schedule.enabled()) return null;
         var today = now.atZone(AMSTERDAM).toLocalDate();
         // Windows extend at most twelve hours in either direction across midnight.
         for (int offset = -1; offset <= 1; offset++) {
@@ -23,8 +27,8 @@ public class MonitoringPolicy {
             var target = day.atTime(schedule.preferredTime()).atZone(AMSTERDAM).toInstant();
             var start = target.minus(schedule.minutesBefore(), ChronoUnit.MINUTES);
             var end = target.plus(schedule.minutesAfter(), ChronoUnit.MINUTES);
-            if (!now.isBefore(start) && now.isBefore(end)) return true;
+            if (!now.isBefore(start) && now.isBefore(end)) return target;
         }
-        return false;
+        return null;
     }
 }

@@ -17,6 +17,14 @@ class NsMapperTest {
     private final NsMapper mapper = new NsMapper(JsonMapper.builder().build());
 
     @Test
+    void distinguishesAnImpossibleTransferFromCancellation() throws IOException {
+        var response = new String(fixture("trips"), StandardCharsets.UTF_8).replace("NORMAL", "CHANGE_NOT_POSSIBLE");
+        var trip = mapper.trips(response.getBytes(StandardCharsets.UTF_8)).getFirst();
+        assertFalse(trip.cancelled());
+        assertEquals(com.commutewatch.planning.Trip.Service.IMPOSSIBLE_TRANSFER, trip.service());
+    }
+
+    @Test
     void projectsOnlyDutchStationsAndPreservesMissingFields() throws IOException {
         var stations = mapper.stations(fixture("stations"));
         assertEquals("8400058", stations.getFirst().uicCode());

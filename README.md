@@ -1,6 +1,6 @@
 # CommuteWatch
 
-CommuteWatch is a Java 21 backend for Dutch rail passengers. It offers public NS station, trip and disruption information. Signed-in passengers can save weekly commutes, monitoring windows and notification preferences. Background checks, delivery, weather data and a web client are planned.
+CommuteWatch is a Java 21 backend for Dutch rail passengers. It offers public NS station, trip and disruption information. Signed-in passengers can save weekly commutes, monitoring windows and notification preferences. Scheduled checks combine travel advice, disruptions and weather forecasts to produce recommendations, alerts and optional email updates.
 
 ## Start with Docker
 
@@ -49,7 +49,7 @@ Follow the [NS portal starter guide](https://apiportal.ns.nl/startersguide) to r
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `NS_API_KEY` | Empty | Product subscription key sent in the `Ocp-Apim-Subscription-Key` header |
-| `NS_BASE_URL` | `https://gateway.apiportal.ns.nl` | Trusted gateway origin for both APIs |
+| `NS_BASE_URL` | `https://gateway.apiportal.ns.nl` | Trusted gateway origin for NS requests |
 | `NS_CONNECT_TIMEOUT` | `2s` | Connection timeout |
 | `NS_READ_TIMEOUT` | `5s` | Response timeout |
 
@@ -102,17 +102,54 @@ const path = '/commutes/' + saved.id
 await read('/commutes?page=0&size=20&active=true')
 await read(path)
 await write('PUT', path, { ...journey, name: 'Morning train' })
-await write('PATCH', path + '/status', { active: false })
+await write('PATCH', path + '/status', { active: true })
 await write('PUT', path + '/preferences', {
   delays: true, cancellations: true, disruptions: true, weather: false,
   inApp: true, email: false, delayThresholdMinutes: 10
 })
 await read(path + '/preferences')
-await write('DELETE', path)
+```
+
+Lists use zero-based pages of 1–100 items and an optional `active` filter. Stations must differ. Use `DEPARTURE` or `ARRIVAL`, minute precision in Europe/Amsterdam and at least one weekday. Each window side accepts 0–720 minutes with a positive combined duration. Both the commute and schedule must be enabled. Notification flags start off. The nonnegative delay threshold is shared between commute and preference writes. The next eligible scheduled check uses saved settings.
+
+## Monitoring and notifications
+
+Use the session and `path` from the examples above. These reads use saved observations. Refreshing a page never triggers a provider request.
+
+```js
+await read(path + '/status')
+await read(path + '/weather')
+await read(path + '/monitoring-results?page=0&size=20')
+await read('/alerts?active=true&commuteId=' + saved.id)
+await read('/alerts?active=false&type=DELAY')
+const inbox = await read('/notifications?page=0&size=20')
+await read('/notifications/unread-count')
+if (inbox.items.length) await write('PATCH', '/notifications/' + inbox.items[0].id + '/read')
+await write('PATCH', '/notifications/read-all')
 await write('POST', '/auth/logout')
 ```
 
-Lists use zero-based pages of 1–100 items and an optional `active` filter. Stations must differ. Use `DEPARTURE` or `ARRIVAL`, minute precision in Europe/Amsterdam and at least one weekday. Each window side accepts 0–720 minutes with a positive combined duration. Both the commute and schedule must be enabled. Notification flags start off. The nonnegative delay threshold is shared between commute and preference writes. Saving settings does not start a monitoring job or send notifications.
+- Status starts as `UNAVAILABLE` until the first eligible check. A current check reports `NORMAL`, `WARNING`, `SEVERE` or `UNKNOWN`. A stale result retains its original assessment but the current condition becomes `UNKNOWN`. Check `latest.assessment.details` for timestamps, warnings, recommendations and provider limitations.
+- Weather includes origin and destination forecasts with separate availability states. Times and delays are predictions. The service does not confirm actual arrivals.
+- Alert filters are optional. Types include `DELAY`, `CANCELLATION`, `DISRUPTION`, `MAINTENANCE`, `NO_OPTIONS`, `RAIN` and `WIND`. The disruption preference covers maintenance and unavailable connections. Alert history is available even when delivery is off.
+- History, alerts and the inbox accept zero-based `page` and `size` of 1–100. Deleting a commute with `DELETE /api/v1/commutes/{id}` also deletes its observations, alerts and notifications.
+
+### Configuration
+
+Set these in the ignored `.env` or process environment and restart the backend. The default [Open-Meteo forecast API](https://open-meteo.com/en/docs) needs no key for eligible non-commercial use. Check provider terms and request limits before deployment. Forecast requests include station coordinates and date.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `MONITOR_ENABLED` | `true` | Enable scheduled checks of active accounts, commutes and schedules |
+| `MONITOR_INTERVAL` | `5m` | Fixed delay between batches, minimum 10 seconds |
+| `MONITOR_BATCH_SIZE` | `20` | Maximum eligible commutes per batch, 1–100 |
+| `MONITOR_STALE_AFTER` | `15m` | Maximum observation and source age. Edits also invalidate previous results |
+| `MONITOR_RAIN_MM` | `5` | Hourly precipitation warning threshold in mm |
+| `MONITOR_WIND_KMH`, `MONITOR_GUST_KMH` | `50`, `75` | Wind speed and gust thresholds in km/h |
+| `WEATHER_BASE_URL` | `https://api.open-meteo.com` | Forecast service origin |
+| `WEATHER_CONNECT_TIMEOUT`, `WEATHER_READ_TIMEOUT` | `2s`, `5s` | Forecast HTTP timeouts |
+
+Enable `inApp` and the desired categories on each commute for immediate inbox updates on alert changes. Email is optional. Set `SMTP_ENABLED=true`, `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_FROM` for an authenticated STARTTLS server, then opt into `email` on the commute. Use trusted test accounts while email addresses remain unverified. Missing configuration leaves email disabled without affecting the inbox. The outbox allows three attempts. `SENT` means SMTP accepted the message. An interrupted attempt can lead to duplicate delivery. See [monitoring design](docs/architecture.md#scheduled-monitoring) for coverage and retention limits.
 
 ## Planning API
 
@@ -190,7 +227,7 @@ Errors use `application/problem+json`. Travel errors include a machine-readable 
 | `./mvnw test` | JUnit 5 and Mockito unit tests |
 | `./mvnw clean verify` | Executable JAR in `target/`, unit tests and PostgreSQL and WireMock integration tests |
 
-Verification needs a running Docker engine. Testcontainers provides isolated PostgreSQL instances. WireMock serves synthetic NS responses on a random local port. No Compose services, `.env` file or NS credentials are needed. GitHub Actions runs the same verification on pushes and pull requests.
+Verification needs a running Docker engine. Testcontainers provides isolated PostgreSQL instances. WireMock serves synthetic NS and weather responses on loopback. Tests use a simulated mail sender. No Compose services, `.env` file, SMTP server or provider credentials are needed. GitHub Actions runs the same verification on pushes and pull requests.
 
 Use `./mvnw -o clean verify` offline after the wrapper, Maven dependencies, PostgreSQL and Testcontainers helper images have been cached locally.
 

@@ -12,7 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-final class ApiSession implements AutoCloseable {
+public final class ApiSession implements AutoCloseable {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private final CookieManager cookies = new CookieManager();
@@ -22,11 +22,11 @@ final class ApiSession implements AutoCloseable {
     final String password = UUID.randomUUID().toString();
     final String email = UUID.randomUUID() + "@example.org";
 
-    ApiSession(String base) {
+    public ApiSession(String base) {
         this.base = base;
     }
 
-    JsonNode send(String method, String path, String body, int expected) throws Exception {
+    public JsonNode send(String method, String path, String body, int expected) throws Exception {
         var request = HttpRequest.newBuilder(URI.create(base + path))
                 .header("Content-Type", "application/json")
                 .method(method, HttpRequest.BodyPublishers.ofString(body));
@@ -68,7 +68,7 @@ final class ApiSession implements AutoCloseable {
                 """.formatted(email, password);
     }
 
-    void signUp() throws Exception {
+    public void signUp() throws Exception {
         token();
         send("POST", "/auth/register", registration(), 201);
         send("POST", "/auth/login", login(), 204);

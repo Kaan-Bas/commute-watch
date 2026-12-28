@@ -92,7 +92,7 @@ class DisruptionMapper {
 
     private Disruption.Station station(DisruptionPayload.Station ref) {
         String code = ref.stationCode() == null ? null : ref.stationCode().toUpperCase(Locale.ROOT);
-        return new Disruption.Station(code, ref.name());
+        return new Disruption.Station(code, ref.name(), ref.uicCode());
     }
 
     private String label(DisruptionPayload.Label value) {

@@ -15,7 +15,7 @@ record DisruptionPayload(
     record ExpectedDuration(String endTime, String description) {}
     record Publication(Route section, Consequence consequence) {}
     record Route(List<Station> stations, String direction) {}
-    record Station(String stationCode, String name) {}
+    record Station(String stationCode, String name, String uicCode) {}
     record Consequence(Route section, String description, String level) {}
     record TimeSpan(String start, String end, Label situation, Label additionalTravelTime,
                     Label alternativeTransport) {}

@@ -65,6 +65,10 @@ class Commute {
 
     protected Commute() {}
 
+    long version() {
+        return version;
+    }
+
     Commute(Account owner, Write input, Route route) {
         this.owner = owner;
         replace(input, route);

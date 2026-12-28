@@ -15,7 +15,7 @@ public class NsClient {
 
     private static final String STATIONS = "/nsapp-stations/v3?countryCodes=nl";
     private static final String TRIPS = "/reisinformatie-api/api/v3/trips"
-            + "?fromStation={from}&toStation={to}&dateTime={time}&searchForArrival=false";
+            + "?fromStation={from}&toStation={to}&dateTime={time}&searchForArrival={arrival}";
 
     private final NsGateway gateway;
     private final NsMapper mapper;
@@ -38,6 +38,10 @@ public class NsClient {
     }
 
     public List<Trip> trips(String from, String to, OffsetDateTime departure) {
-        return mapper.trips(gateway.get(TRIPS, from, to, DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(departure)));
+        return trips(from, to, departure, false);
+    }
+
+    public List<Trip> trips(String from, String to, OffsetDateTime time, boolean arrival) {
+        return mapper.trips(gateway.get(TRIPS, from, to, DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(time), arrival));
     }
 }

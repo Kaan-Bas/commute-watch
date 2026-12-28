@@ -14,7 +14,11 @@ public record Disruption(
         DISRUPTION, MAINTENANCE, CALAMITY
     }
 
-    public record Station(String code, String name) {}
+    public record Station(String code, String name, @com.fasterxml.jackson.annotation.JsonIgnore String uicCode) {
+        public Station(String code, String name) {
+            this(code, name, null);
+        }
+    }
 
     public record Section(List<Station> stations, String direction, List<Station> affectedStations,
                           String consequence, String severity) {}

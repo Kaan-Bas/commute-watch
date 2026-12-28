@@ -24,9 +24,9 @@ class CommuteWatchApplicationIT {
 
             try (var app = startApplication(postgres)) {
                 var jdbc = app.getBean(JdbcTemplate.class);
-                assertEquals(3, jdbc.queryForObject("""
+                assertEquals(4, jdbc.queryForObject("""
                         SELECT count(*) FROM public.flyway_schema_history
-                        WHERE version IN ('1', '2', '3') AND success
+                        WHERE version IN ('1', '2', '3', '4') AND success
                         """, Integer.class));
                 assertEquals("commutewatch", jdbc.queryForObject(
                         "SELECT to_regnamespace('commutewatch')::text", String.class));

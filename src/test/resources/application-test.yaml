@@ -8,3 +8,8 @@ spring:
     password: ${test.database.password}
   main:
     banner-mode: "off"
+
+monitor:
+  enabled: false
+smtp:
+  enabled: false

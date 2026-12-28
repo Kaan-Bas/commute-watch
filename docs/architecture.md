@@ -8,7 +8,7 @@ CommuteWatch is a modular monolith with one Spring Boot process, one Maven modul
 - `com.commutewatch.shared.web` owns cross-cutting HTTP error handling. Spring MVC exceptions retain their status codes and headers. Unexpected failures are logged and return a generic RFC 9457 problem response.
 - `com.commutewatch.planning` contains the station and trip controller, request validation, planning service and public response records. Trip legs retain separate departure and arrival information for transfers. The service treats an offset timestamp as an instant and converts it to Europe/Amsterdam for NS.
 - `com.commutewatch.planning.ns` owns the station and trip contracts and mapping.
-- `com.commutewatch.disruptions` validates identifiers and filters. Its `ns` package owns the disruption client, external payloads and mapping. Travel advice and disruptions are transient. Monitoring is on demand.
+- `com.commutewatch.disruptions` validates identifiers and filters. Its `ns` package owns the disruption client, external payloads and mapping. Public travel and disruption requests are transient. Scheduled checks persist only normalized observations.
 - `com.commutewatch.shared.ns` provides the common Spring RestClient transport and timestamp conversion. Both features use `TravelException` to report safe, machine-readable errors to the central advice.
 
 ## Accounts and security
@@ -25,7 +25,7 @@ Travel and health reads remain public. Other API operations require a signed-in 
 
 V3 stores each commute, weekly schedule and opt-in notification settings in one versioned row. The owner is a foreign key to the account. Every lookup and mutation uses the authenticated UUID, including preferences. Missing and unowned resources both return 404. Optimistic write conflicts return 409. Lists order by creation time and ID and support pagination and active status.
 
-Creation and full replacement validate both station codes in one NS directory request outside the write transaction. Replacement checks ownership before the call and again in the transaction. Station snapshots retain names, codes and available UIC codes and coordinates. One threshold backs both commute and preference writes. Notification delivery and background polling are future work.
+Creation and full replacement validate both station codes in one NS directory request outside the write transaction. Replacement checks ownership before the call and again in the transaction. Station snapshots retain names, codes and available UIC codes and coordinates. One threshold backs both commute and preference writes.
 
 `MonitoringPolicy` evaluates an explicit instant. The seven-bit weekday mask runs Monday through Sunday from the least significant bit. Arrival or departure time anchors a half-open interval with elapsed minutes on either side. The policy checks adjacent local dates to cover midnight. Europe/Amsterdam spring gaps move forward by the gap duration, and repeated autumn times use the earlier offset once. Either disabled switch suppresses monitoring.
 
@@ -36,7 +36,7 @@ Authenticated checks on 27 December 2026 exercised the [NS gateway](https://apip
 | Operation | Verified upstream contract |
 | --- | --- |
 | Station discovery | `GET /nsapp-stations/v3?countryCodes=nl` with optional `q` returns `payload[]`. Station data comes from `id.code`, `id.uicCode`, `names.long` and `location.lat/lng`. |
-| Departure search | `GET /reisinformatie-api/api/v3/trips` with `fromStation`, `toStation`, `dateTime` and `searchForArrival=false` returns an object containing `trips[]`. |
+| Journey search | `GET /reisinformatie-api/api/v3/trips` with `fromStation`, `toStation`, `dateTime` and `searchForArrival=false` (departure) or `true` (arrival) returns an object containing `trips[]`. |
 | Disruption feed | `GET /disruptions/v3` returns full records in a top-level array. The [NS Disruptions API](https://apiportal.ns.nl/api-details#api=disruptions-api&operation=getDisruptions_v3) includes disruption, engineering work and calamity records. |
 | Direct detail | `GET /disruptions/v3/{type}/{id}` takes a lowercase type. A valid lookup returned the same record as the feed. A missing ID returned 404. |
 
@@ -58,6 +58,30 @@ The response preserves NS's phase, impact value, additional travel time, per-per
 
 Only the gateway sets the subscription header. It disables redirects, enforces connection and read timeouts and discards error bodies. A GET can retry once after 200 ms on HTTP 502 or 503 without `Retry-After`. Client errors, malformed responses, network failures and timeouts are never retried by application code. For 429 and server errors, a valid delay or HTTP date pauses further calls across the shared gateway until the indicated time. The API returns the remaining seconds in `Retry-After`. This state is process-local.
 
+## Scheduled monitoring
+
+Spring Scheduling runs `monitoring.MonitoringEngine` with a fixed delay. A conditional PostgreSQL update acquires one renewable three-minute lease and sets the next permitted start. The engine scans active schedules for active users in UUID order, at most 20 times the configured batch size. A persisted cursor rotates work across batches. Each run processes at most one batch of eligible commutes sequentially. Under heavy load a short window can be missed. Size the interval and batch for the number of commuters and provider quotas.
+
+The engine releases the read transaction before HTTP. A run shares trip searches by station pair, target instant and arrival/departure basis, one disruption feed and forecasts by coordinates and hour. The cache lasts one execution and includes failures. Unexpected failures are isolated per commute. A short write transaction checks the lease token, account, commute version and enabled flags. Expired workers and concurrent edits cannot commit outdated results. A unique commute/run pair guards against duplicate writes.
+
+### Selection and rules
+
+- A departure search selects the earliest planned departure at or after the target. An arrival search uses `searchForArrival=true` and selects the latest planned arrival at or before the target. Both require matching endpoints and a gap of at most one hour. A successful search with no matching options can trigger `NO_OPTIONS`. Failed or incomplete advice is unknown.
+- The selected connection can be cancelled. Searches skip `CHANGE_NOT_POSSIBLE` transfers. Advice only points to a different returned connection with a future departure, an available service status and no cancellation flags. The largest available endpoint delay in minutes must strictly exceed the commuter's threshold. Partial cancellation counts. Timetable-only responses supply no real-time estimates.
+- Feed disruptions and maintenance must overlap travel time and match a published section. An explicit disruption or maintenance flag on the selected NS connection can supply a warning when no feed item matches. Prefer affected stations when provided. Match by station codes and intermediate stop UIC codes. Require two matches unless the section describes a single station. This is a route approximation. It can miss network-wide incidents and cannot establish effects on a particular train. Impact values of four and above are classified as severe by application policy.
+- `weather.WeatherClient` requests [Open-Meteo hourly forecasts](https://open-meteo.com/en/docs) from `/v1/forecast` in GMT with Unix timestamps. Estimate travel times first and fall back to planned times. Without a journey, only the scheduled endpoint has a known time. Select the UTC hour ending at or just after that instant. Precipitation, probability and peak gusts cover the preceding hour. Temperature and wind speed are sampled at the hour. Missing coordinates, time, values and provider errors remain explicit. Rain and wind thresholds are inclusive. Warnings describe local forecasts without inferring rail delays.
+- A known warning or severe condition remains visible alongside limitations from incomplete sources. Otherwise an incomplete assessment is unknown. Status becomes stale when the observation or any retrieved input reaches the freshness limit, or the commute version changes. Retrieval times indicate receipt by CommuteWatch. They do not measure forecast model age.
+
+### Observations and delivery
+
+V4 stores planned and estimated times, delay, cancellation and a route/departure key in indexed observation rows. JSONB holds typed weather, relevant warnings, recommendations, limitations and source timestamps. No raw provider payloads or confirmed journey outcomes are recorded. History remains until the owner deletes the commute, cascading to alerts and notifications. There is no time-based retention yet.
+
+`alerts.AlertLifecycle` reconciles open problems in the observation transaction. A partial unique index allows one open alert per commute and event key. Keys identify a planned departure, NS incident, weather category and endpoint, or lack of options. Repeated evidence advances the last observation time. New, changed and resolved alerts publish synchronous events. Only usable evidence from the corresponding source can clear a problem. Open alerts may therefore persist outside the monitoring window. A resolution means the problem is no longer reported for the selected commute.
+
+The `notifications` listener checks category and channel preferences and writes one row per alert revision in the same transaction. The row serves as the optional inbox entry and email job. Inbox reads and mutations are scoped through the authenticated owner's commute. Email-only rows stay out of the inbox.
+
+Every 30 seconds the enabled email worker claims up to ten jobs using `FOR UPDATE SKIP LOCKED` with a three-minute claim timeout. It checks account, commute, preferences and alert revision before sending outside a transaction. Failures retry after one and five minutes, with three total attempts. Expired final claims are recorded as unconfirmed failures. A crash after SMTP acceptance but before recording success can cause another send. Disabled email jobs are never automatically replayed.
+
 ## Startup and persistence
 
 Spring reads database settings from the environment. The local profile also imports the ignored `.env` file. Compose binds published ports to loopback and starts the optional backend after PostgreSQL reports readiness.
@@ -68,4 +92,4 @@ Flyway applies versioned SQL before Hibernate validates mappings. Migration V1 c
 
 Actuator exposes health over HTTP at `/actuator/health`, including database availability in its aggregate status. Component details remain hidden. Health checks make no NS calls.
 
-Surefire runs unit tests. Failsafe runs integration tests during `verify`. Testcontainers exercises Flyway migrations and restarts against PostgreSQL. WireMock exercises planning and disruption requests with abbreviated, synthetic examples under `src/test/resources/__files/ns`. Tests use generated credentials and loopback URLs. CI makes no live NS calls. The test profile and fixtures exist only on the test classpath.
+Surefire runs unit tests. Failsafe runs integration tests during `verify`. Testcontainers exercises Flyway migrations and restarts against PostgreSQL. WireMock exercises planning and disruption requests with abbreviated, synthetic examples under `src/test/resources/__files/ns`. Tests use generated credentials and loopback URLs. Monitoring tests use an injectable clock, isolated PostgreSQL, WireMock and simulated mail. CI makes no live provider calls. The test profile and fixtures exist only on the test classpath.
