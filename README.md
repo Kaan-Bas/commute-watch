@@ -4,11 +4,7 @@ CommuteWatch monitors recurring Dutch rail journeys and helps passengers compare
 
 [Quick demo](docs/demo-guide.md) · [Technical overview](docs/technical-overview.md) · [API and configuration](docs/reference.md) · [OpenAPI](docs/openapi.yaml) · [Architecture](docs/architecture.md)
 
-![CommuteWatch dashboard showing a saved Amsterdam to Utrecht schedule and live check button](docs/images/dashboard.png)
-
-| Railway performance | Simulated disruption recovery |
-| --- | --- |
-| [![Direct route analytics with service counts and delay trends](docs/images/archive.png)](docs/images/archive.png) | [![Scenario lab showing the alert lifecycle and two simulated inbox messages](docs/images/scenario-lab.png)](docs/images/scenario-lab.png) |
+[![Dashboard with the next Amsterdam Centraal to Utrecht Centraal commute and the live check action](docs/images/dashboard.png)](docs/images/dashboard.png)
 
 ## Start locally
 
@@ -23,6 +19,10 @@ node scripts/demo.mjs
 ```
 
 Open [localhost:5174](http://localhost:5174) and register. **Historical routes** and **Scenario lab** work without an NS subscription. The launcher caches three monthly archives under `.artifacts` (roughly 100 MiB compressed) and imports missing months. Allow several minutes on first use. With cached archives, `node scripts/demo.mjs offline` skips the publisher entirely. Docker may still need images or build dependencies. Stop with `node scripts/demo.mjs stop`.
+
+Run **Disruption resolved** in Scenario lab to see how a signal failure opens an alert and how the simulated inbox records its resolution.
+
+[![Scenario lab showing a resolved signal failure and the two simulated notifications](docs/images/scenario-lab.png)](docs/images/scenario-lab.png)
 
 ### Regular application
 
@@ -65,6 +65,12 @@ flowchart LR
 - **Alerts** track new, changed and resolved conditions. A provider outage cannot clear an alert. The notification record also serves as a durable email job.
 - **Manual checks** reuse the rules without adding observations or triggering deliveries. The scenario lab exercises real alert and inbox code inside a rolled-back transaction.
 - **Analytics** distinguishes archived direct services from personal monitoring estimates. Both use SQL aggregation with explicit sample counts and nullable metrics.
+
+### Historical route performance
+
+The Amsterdam Centraal → Utrecht Centraal report covers 12,038 direct services. The charts show how average delay changed over time and how delays varied by weekday.
+
+[![Historical routes showing service reliability, daily delays and weekday distributions for September through November 2026](docs/images/archive.png)](docs/images/archive.png)
 
 ### Data model
 
