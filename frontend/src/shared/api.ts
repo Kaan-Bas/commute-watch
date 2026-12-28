@@ -100,3 +100,7 @@ export function refresh() {
       /^\/(commutes|analytics|notifications|alerts)/.test(String(q.queryKey[0])),
   })
 }
+export const features = {
+  ...resource<{ simulator: boolean; scheduling: boolean }>('/features'),
+  staleTime: Infinity,
+}

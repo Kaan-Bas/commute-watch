@@ -16,7 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import static com.commutewatch.commutes.CommuteDto.*;
 
 @Service
-class CommuteService {
+public class CommuteService {
 
     private final CommuteRepository commutes;
     private final PlanningService planning;
@@ -65,7 +65,7 @@ class CommuteService {
     }
 
     @Transactional(readOnly = true)
-    View get(UUID owner, UUID id) {
+    public View get(UUID owner, UUID id) {
         return owned(owner, id).view();
     }
 

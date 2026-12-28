@@ -8,6 +8,7 @@ import { Title, BlankCommutes, Badge, Pair, Loading, ErrorBox, Pager } from '../
 import { days, pretty } from '../shared/time'
 import { Stations, pairError, type PairValue } from '../travel/Stations'
 import { Metrics } from '../analytics/Metrics'
+import { ManualCheck } from './ManualCheck'
 import { Current } from './Status'
 
 export function Add() {
@@ -378,6 +379,8 @@ export function Detail() {
               Monitoring from {c.schedule.minutesBefore} min before until {c.schedule.minutesAfter} min
               after · Threshold {c.delayThresholdMinutes} min
             </p>
+            <ManualCheck commute={c} />
+            <h2>Scheduled checks</h2>
             <Current commute={c} />
           </section>
           <ActiveAlerts id={id} />

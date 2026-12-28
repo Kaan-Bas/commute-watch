@@ -4,6 +4,7 @@ import java.sql.Timestamp;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.function.BiFunction;
 
 import com.commutewatch.commutes.*;
 import com.commutewatch.commutes.CommuteDto.View;
@@ -85,7 +86,7 @@ public class MonitoringEngine {
                             WHERE token=? AND locked_until > clock_timestamp()
                             """, run) != 1) return;
                     processed++;
-                    var result = batch.fetch(candidate.commute(), target);
+                    var result = batch.fetch(candidate.commute(), target).assessment();
                     if (!result.staleAt(clock.instant(), staleAfter)) writer.record(run, candidate, result);
                 } catch (RuntimeException failure) {
                     LoggerFactory.getLogger(MonitoringEngine.class).warn("Commute check failed ({})",
@@ -101,6 +102,34 @@ public class MonitoringEngine {
         }
     }
 
+    record Preview(String source, Assessment assessment, List<Assessment.Journey> connections) {}
+
+    Preview preview(View saved) {
+        var now = clock.instant();
+        var s = saved.schedule();
+        var schedule = new Schedule(s.preferredTime(), Schedule.Basis.DEPARTURE, s.days(),
+                s.minutesBefore(), s.minutesAfter(), s.enabled());
+        var commute = new View(saved.id(), saved.name(), saved.origin(), saved.destination(), saved.active(),
+                schedule, saved.delayThresholdMinutes(), saved.createdAt(), saved.updatedAt());
+        var result = new Batch().fetch(commute, now);
+        return new Preview("MANUAL", result.assessment(), ConnectionSelector.upcoming(commute, now, result.trips()));
+    }
+
+    Assessment evaluate(View commute, Instant target, Instant now, List<Trip> trips, Instant tripsAt,
+                        List<Disruption> disruptions, Instant railAt, BiFunction<Station, Instant, Forecast> forecast) {
+        var choice = ConnectionSelector.select(commute, target, now, trips);
+        boolean arrival = commute.schedule().basis() == Schedule.Basis.ARRIVAL;
+        var j = choice.journey();
+        Instant departure = j == null ? (arrival ? null : target)
+                : Objects.requireNonNullElse(j.estimatedDeparture(), j.plannedDeparture());
+        Instant destination = j == null ? (arrival ? target : null)
+                : Objects.requireNonNullElse(j.estimatedArrival(), j.plannedArrival());
+        var conditions = new Assessment.Weather(forecast.apply(commute.origin(), departure),
+                forecast.apply(commute.destination(), destination));
+        return rules.assess(commute, target, now, choice, tripsAt, disruptions, railAt, conditions);
+    }
+
+    private record Snapshot(Assessment assessment, List<Trip> trips) {}
     private record Search(String from, String to, Instant target, boolean arrival) {}
     private record Advice(List<Trip> trips, Instant retrieved) {}
     private record PlaceHour(Double latitude, Double longitude, Instant hour) {}
@@ -112,7 +141,7 @@ public class MonitoringEngine {
         private List<Disruption> feed;
         private Instant railAt;
 
-        Assessment fetch(View commute, Instant target) {
+        Snapshot fetch(View commute, Instant target) {
             boolean arrival = commute.schedule().basis() == Schedule.Basis.ARRIVAL;
             var key = new Search(commute.origin().code(), commute.destination().code(), target, arrival);
             var advice = trips.computeIfAbsent(key, this::request);
@@ -125,14 +154,8 @@ public class MonitoringEngine {
                     feed = null;
                 }
             }
-            var choice = ConnectionSelector.select(commute, target, clock.instant(), advice.trips());
-            var j = choice.journey();
-            Instant departure = j == null ? (arrival ? null : target)
-                    : Objects.requireNonNullElse(j.estimatedDeparture(), j.plannedDeparture());
-            Instant destination = j == null ? (arrival ? target : null)
-                    : Objects.requireNonNullElse(j.estimatedArrival(), j.plannedArrival());
-            var conditions = new Assessment.Weather(at(commute.origin(), departure), at(commute.destination(), destination));
-            return rules.assess(commute, target, clock.instant(), choice, advice.retrieved(), feed, railAt, conditions);
+            return new Snapshot(evaluate(commute, target, clock.instant(), advice.trips(), advice.retrieved(),
+                    feed, railAt, this::at), advice.trips());
         }
 
         private Advice request(Search key) {

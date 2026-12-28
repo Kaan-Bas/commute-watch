@@ -7,4 +7,5 @@
 5. **Monitoring, alerts and notifications — implemented.** Combine scheduled NS checks and hourly Open-Meteo forecasts, record observations, evaluate travel rules and deliver in-app alerts with optional SMTP. Verify delivery with the deployment's SMTP provider before enabling email.
 6. **Travel analytics — implemented.** Aggregate deduplicated journey estimates, show sample coverage and support opt-in observation expiry.
 7. **Web client — implemented.** React and TypeScript dashboard, planner, commute management, disruptions, notifications, analytics and settings with desktop and mobile tests.
-8. **Operational readiness.** Validate a source of confirmed travel outcomes, assess data coverage and verify deployment-specific SMTP and HTTPS configuration before public use.
+8. **Portfolio demonstration — implemented.** Import published train stops, compare direct services, check a saved commute on demand and exercise monitoring rules in an isolated scenario lab.
+9. **Production readiness and public deployment — postponed.** Validate operational requirements separately. Personal travel outcomes still require a trustworthy source.

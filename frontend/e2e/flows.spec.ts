@@ -54,6 +54,37 @@ async function fixtures(page: Page) {
       return done()
     }
     if (!signed) return send({ detail: 'Please sign in.' }, 401)
+    if (path === '/features') return send({ simulator: true })
+    if (path === '/analytics/archive/coverage')
+      return send({
+        days: 7,
+        stops: 10,
+        from: '2026-11-02',
+        to: '2026-11-08',
+        stations: [origin, destination],
+      })
+    if (path === '/analytics/archive') return send({ evidence: 'ARCHIVE', metrics: { journeys: 0 } })
+    const assessment = {
+      observedAt: testsTime,
+      condition: 'UNKNOWN',
+      journey: null,
+      details: {
+        weather: { origin: { state: 'UNAVAILABLE' }, destination: { state: 'UNAVAILABLE' } },
+        warnings: [],
+        recommendations: [],
+        limitations: ['Travel advice unavailable or incomplete.'],
+      },
+    }
+    if (path === '/commutes/c/check') return send({ assessment, connections: [], source: 'MANUAL' })
+    if (path === '/demo/scenarios/OUTAGE')
+      return send({
+        assessment,
+        scenario: 'OUTAGE',
+        alerts: [],
+        resolutions: [],
+        notifications: [],
+        source: 'SIMULATED',
+      })
     if (path === '/users/me') return send(user)
     if (path === '/stations') return send([origin, destination])
     if (path === '/trips') return send({ detail: 'Travel information is temporarily unavailable.' }, 503)
@@ -139,6 +170,9 @@ test('register, plan, save, update and remove a recurring commute', async ({ pag
   await page.getByText('Save as recurring commute').click()
   await page.getByLabel('Commute name').fill('Office')
   await page.getByText('Save commute').click()
+  await page.getByRole('button', { name: 'Check commute now' }).click()
+  await expect(page.getByText('Manual snapshot', { exact: false })).toBeVisible()
+  await expect(page.getByText(/Check again in/)).toBeDisabled()
   await page.getByLabel('In-app notifications').check()
   await page.getByText('Save preferences').click()
   await expect(page.getByText('Preferences saved.')).toBeVisible()
@@ -232,4 +266,21 @@ test('an expired session removes private screens', async ({ page }) => {
   )
   await go(page, '/analytics')
   await expect(page).toHaveURL(/login$/)
+})
+test('explores historical services and a simulated outage without a saved commute', async ({ page }) => {
+  await auth(page, false)
+  await page.getByText('Explore train archive').click()
+  await expect(page.getByText('No direct services found')).toBeVisible()
+  await expect(page.getByText('CC BY 4.0')).toBeVisible()
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue('Amsterdam Centraal')
+  await page.getByLabel('From', { exact: true }).fill('Utr')
+  await page.getByRole('button', { name: /Utrecht Centraal/ }).click()
+  await expect(page.getByText('Choose two different stations.')).toBeVisible()
+  await go(page, '/simulator')
+  await page.getByText('Provider outage').click()
+  await page.getByText('Run scenario').click()
+  await expect(page.getByText('Simulated inbox')).toBeVisible()
+  await expect(page.getByText('Travel advice unavailable or incomplete.')).toBeVisible()
+  await page.getByText('Reset').click()
+  await expect(page.getByText('Simulated inbox')).toHaveCount(0)
 })

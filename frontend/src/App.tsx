@@ -2,6 +2,7 @@ import { useEffect, useState, lazy, Suspense } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import {
+  FlaskConical,
   Bell,
   CalendarDays,
   ChartNoAxesCombined,
@@ -14,7 +15,7 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { session, useUnread, client } from './shared/api'
+import { session, useUnread, client, features as featureOptions } from './shared/api'
 import type { User } from './shared/models'
 import { Brand, ErrorBox, Loading } from './shared/ui'
 import { date } from './shared/time'
@@ -24,6 +25,7 @@ import Dashboard from './dashboard/Dashboard'
 import { Commutes, Detail, Editor } from './commutes/Commutes'
 import { Planner, Disruptions } from './travel/Travel'
 import { Notifications } from './notifications/Notifications'
+const Simulator = lazy(() => import('./demo/Simulator'))
 const Analytics = lazy(() => import('./analytics/Analytics'))
 const links = [
   ['/', 'Dashboard', LayoutDashboard],
@@ -32,11 +34,14 @@ const links = [
   ['/disruptions', 'Disruptions', TriangleAlert],
   ['/notifications', 'Notifications', Bell],
   ['/analytics', 'Analytics', ChartNoAxesCombined],
+  ['/simulator', 'Scenario lab', FlaskConical],
   ['/settings', 'Settings', Settings2],
 ] as const
 function Shell({ user }: { user: User }) {
   const [open, setOpen] = useState(false)
   const { pathname, hash } = useLocation()
+  const features = useQuery(featureOptions)
+  const demo = features.data?.simulator
   const count = useUnread().data?.count
   const initials = user.firstName[0] + user.lastName[0]
   useEffect(() => {
@@ -69,16 +74,18 @@ function Shell({ user }: { user: User }) {
           </button>
         </div>
         <nav>
-          {links.map(([href, label, Icon], i) => (
-            <div key={href}>
-              {(i === 0 || i === 6) && <small>{i ? 'Account' : 'Workspace'}</small>}
-              <NavLink onClick={() => setOpen(false)} to={href} end={href === '/'}>
-                <Icon />
-                {label}
-                {href === '/notifications' && !!count && <b className="dot">{count}</b>}
-              </NavLink>
-            </div>
-          ))}
+          {links
+            .filter(([href]) => href !== '/simulator' || demo)
+            .map(([href, label, Icon], i) => (
+              <div key={href}>
+                {(i === 0 || href === '/settings') && <small>{i ? 'Account' : 'Workspace'}</small>}
+                <NavLink onClick={() => setOpen(false)} to={href} end={href === '/'}>
+                  <Icon />
+                  {label}
+                  {href === '/notifications' && !!count && <b className="dot">{count}</b>}
+                </NavLink>
+              </div>
+            ))}
         </nav>
         <Link onClick={() => setOpen(false)} className="identity" to="/settings">
           <span className="avatar">{initials}</span>
@@ -128,6 +135,8 @@ function Shell({ user }: { user: User }) {
               <Route path="/commutes/:id/edit" element={<Editor />} />
               <Route path="/planner" element={<Planner />} />
               <Route path="/disruptions" element={<Disruptions />} />
+              {demo && <Route path="/simulator" element={<Simulator />} />}
+              {features.isPending && <Route path="/simulator" element={<Loading />} />}
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/settings" element={<Settings user={user} />} />

@@ -1,0 +1,20 @@
+name: commutewatch-demo
+services:
+  postgres:
+    ports: !reset []
+    volumes:
+      - demo-data:/var/lib/postgresql/data
+  frontend:
+    ports: !override
+      - "127.0.0.1:5174:80"
+  backend:
+    ports: !reset []
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      SERVER_SERVLET_SESSION_COOKIE_NAME: CW_DEMO_SESSION
+      MONITOR_RAIN_MM: "5"
+      SMTP_ENABLED: "false"
+      RETENTION_ENABLED: "false"
+      MONITOR_ENABLED: "false"
+volumes:
+  demo-data:

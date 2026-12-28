@@ -8,10 +8,12 @@ export type PairValue = [Station | null, Station | null]
 function Search({
   label,
   station,
+  catalogue,
   change,
 }: {
   label: string
   station: Station | null
+  catalogue?: Station[]
   change: (s: Station | null) => void
 }) {
   const [text, setText] = useState(station?.name ?? '')
@@ -23,9 +25,14 @@ function Search({
   }, [text])
   const q = useQuery({
     ...resource<Station[]>('/stations?query=' + encodeURIComponent(term)),
-    enabled: open && term.length >= 2,
+    enabled: !catalogue && open && term.length >= 2,
     staleTime: 600000,
   })
+  const matches = catalogue
+    ? catalogue
+        .filter((s) => [s.code, s.name].some((v) => v.toLowerCase().includes(term.toLowerCase())))
+        .slice(0, 30)
+    : q.data
   return (
     <div
       className="search"
@@ -56,14 +63,14 @@ function Search({
           />
         </div>
       </label>
-      {open && text.trim().length >= 2 && (
+      {open && text.trim().length >= (catalogue ? 1 : 2) && (
         <div className="results">
-          {term !== text.trim() || q.isPending ? (
+          {term !== text.trim() || (!catalogue && q.isPending) ? (
             <p>Searching…</p>
-          ) : q.error ? (
+          ) : !catalogue && q.error ? (
             <ErrorBox error={q.error} />
-          ) : q.data.length ? (
-            q.data.map((s) => (
+          ) : matches?.length ? (
+            matches.map((s) => (
               <button
                 type="button"
                 key={s.code}
@@ -85,11 +92,25 @@ function Search({
     </div>
   )
 }
-export function Stations({ pair, set }: { pair: PairValue; set: (p: PairValue) => void }) {
+export function Stations({
+  pair,
+  set,
+  catalogue,
+}: {
+  catalogue?: Station[]
+  pair: PairValue
+  set: (p: PairValue) => void
+}) {
   const [swap, setSwap] = useState(0)
   return (
     <div className="stations">
-      <Search key={swap + 'a'} label="From" station={pair[0]} change={(s) => set([s, pair[1]])} />
+      <Search
+        catalogue={catalogue}
+        key={swap + 'a'}
+        label="From"
+        station={pair[0]}
+        change={(s) => set([s, pair[1]])}
+      />
       <button
         className="icon swap"
         type="button"
@@ -101,7 +122,13 @@ export function Stations({ pair, set }: { pair: PairValue; set: (p: PairValue) =
       >
         <ArrowRightLeft />
       </button>
-      <Search key={swap + 'b'} label="To" station={pair[1]} change={(s) => set([pair[0], s])} />
+      <Search
+        catalogue={catalogue}
+        key={swap + 'b'}
+        label="To"
+        station={pair[1]}
+        change={(s) => set([pair[0], s])}
+      />
     </div>
   )
 }

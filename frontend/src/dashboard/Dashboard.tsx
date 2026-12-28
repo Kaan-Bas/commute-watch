@@ -18,6 +18,7 @@ import Scene from '../shared/Scene'
 import { Metrics } from '../analytics/Metrics'
 import { Messages } from '../notifications/Notifications'
 import { Add } from '../commutes/Commutes'
+import { ManualPanel } from '../commutes/ManualCheck'
 import { Current } from '../commutes/Status'
 import { Incident } from '../travel/Travel'
 
@@ -46,31 +47,39 @@ function RoutesPanel({ now }: { now: Date }) {
   const first = next[0]
   if (!first)
     return (
-      <section className="hero">
-        <Scene banner />
-        <div>
-          <small>MY COMMUTES</small>
-          <h2>{q.data.length ? 'Monitoring paused' : 'Set up your first commute'}</h2>
-          <p>
-            {q.data.length
-              ? 'Activate a commute and its schedule to start receiving updates.'
-              : 'Save your regular train journey for delay alerts, weather and travel advice.'}
-          </p>
-          <Link className="btn primary" to={q.data.length ? '/commutes' : '/commutes/new'}>
-            {q.data.length ? (
-              <>
-                <TrainFront />
-                My commutes
-              </>
-            ) : (
-              <>
-                <Plus />
-                Add commute
-              </>
+      <>
+        <section className="hero">
+          <Scene banner />
+          <div>
+            <small>MY COMMUTES</small>
+            <h2>{q.data.length ? 'Monitoring paused' : 'Set up your first commute'}</h2>
+            <p>
+              {q.data.length
+                ? 'Activate a commute and its schedule to start receiving updates.'
+                : 'Save your regular train journey for delay alerts, weather and travel advice.'}
+            </p>
+            <Link className="btn primary" to={q.data.length ? '/commutes' : '/commutes/new'}>
+              {q.data.length ? (
+                <>
+                  <TrainFront />
+                  My commutes
+                </>
+              ) : (
+                <>
+                  <Plus />
+                  Add commute
+                </>
+              )}
+            </Link>
+            {!q.data.length && (
+              <Link className="link ml-4" to="/analytics?mode=archive">
+                Explore train archive <ArrowRight />
+              </Link>
             )}
-          </Link>
-        </div>
-      </section>
+          </div>
+        </section>
+        {!!q.data.length && <ManualPanel list={q.data} />}
+      </>
     )
   return (
     <>
@@ -94,6 +103,7 @@ function RoutesPanel({ now }: { now: Date }) {
           </Link>
         </div>
       </section>
+      <ManualPanel list={q.data} initial={first.c.id} />
       <section className="card">
         <div className="bar">
           <h2>Journey status</h2>

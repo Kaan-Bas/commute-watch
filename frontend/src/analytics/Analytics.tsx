@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   BarChart,
   Bar,
@@ -18,9 +18,11 @@ import { analytics, commutes } from '../shared/api'
 import { date, days, localDay, shift, pretty, number } from '../shared/time'
 import { Title, Loading, Empty, ErrorBox } from '../shared/ui'
 import type { Report } from '../shared/models'
+import { Archive } from './Archive'
 import { Metrics } from './Metrics'
 
-function Charts({ report: r }: { report: Report }) {
+export function Charts({ report: r }: { report: Report }) {
+  const archive = r.evidence === 'ARCHIVE'
   const daily = r.trends.daily.map((p) => ({
     ...p,
     averageDelay: p.averageDelay == null ? null : +p.averageDelay.toFixed(1),
@@ -58,8 +60,14 @@ function Charts({ report: r }: { report: Report }) {
         </section>
         <section className="card">
           <h2>Delay by weekday</h2>
-          <p>Journeys by estimated delay</p>
-          <div className="chart" role="group" aria-label="Journeys by weekday and delay">
+          <p>{archive ? 'Services by arrival delay' : 'Journeys by estimated delay'}</p>
+          <div
+            className="chart"
+            role="group"
+            aria-label={
+              archive ? 'Direct services by weekday and arrival delay' : 'Journeys by weekday and delay'
+            }
+          >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={weekly} margin={{ top: 18, left: -23 }}>
                 <CartesianGrid vertical={false} stroke="#e7edf5" />
@@ -102,7 +110,7 @@ function Charts({ report: r }: { report: Report }) {
           <div key={p.label} className="row">
             {p.label}
             <span>
-              {number(p.averageDelay, ' min')} · {p.samples} estimates
+              {number(p.averageDelay, ' min')} · {p.samples} {archive ? 'arrivals' : 'estimates'}
             </span>
           </div>
         ))}
@@ -111,6 +119,31 @@ function Charts({ report: r }: { report: Report }) {
   )
 }
 export default function Analytics() {
+  const [params] = useSearchParams()
+  const archive = params.get('mode') === 'archive'
+  return (
+    <>
+      <Title
+        title="Travel analytics"
+        subtitle={
+          archive
+            ? 'Direct train performance from published railway records.'
+            : 'Estimates from monitored journeys, by planned departure date.'
+        }
+      />
+      <nav className="modes" aria-label="Analytics mode">
+        <Link aria-current={!archive ? 'page' : undefined} to="/analytics">
+          Personal commutes
+        </Link>
+        <Link aria-current={archive ? 'page' : undefined} to="/analytics?mode=archive">
+          Historical routes
+        </Link>
+      </nav>
+      {archive ? <Archive charts={Charts} /> : <Personal />}
+    </>
+  )
+}
+function Personal() {
   const [params, setParams] = useSearchParams()
   const id = params.get('commute') || ''
   const [to, setTo] = useState(localDay())
@@ -121,10 +154,6 @@ export default function Analytics() {
   const r = query.data
   return (
     <>
-      <Title
-        title="Travel analytics"
-        subtitle="Estimates from monitored journeys, by planned departure date."
-      />
       <div className="card filters">
         <label>
           Commute
@@ -161,7 +190,10 @@ export default function Analytics() {
             <Empty>
               <ChartNoAxesCombined />
               <h2>No journey history yet</h2>Try a different date range or check back after a monitored
-              departure.
+              departure.{' '}
+              <Link className="link" to="/analytics?mode=archive">
+                Explore historical train services
+              </Link>
             </Empty>
           </section>
         ) : (

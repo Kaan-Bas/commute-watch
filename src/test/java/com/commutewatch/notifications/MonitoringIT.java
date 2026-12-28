@@ -41,7 +41,7 @@ class MonitoringIT {
         now.set(Instant.parse("2026-12-28T06:35:00Z"));
         when(clock.instant()).thenAnswer(call -> now.get());
         app = new SpringApplicationBuilder(CommuteWatchApplication.class)
-                .profiles("test")
+                .profiles("test", "demo")
                 .initializers(ctx -> ((GenericApplicationContext) ctx).registerBean("testClock", Clock.class,
                         () -> clock, bean -> bean.setPrimary(true)))
                 .properties(Map.of("test.database.url", postgres.getJdbcUrl(),
@@ -160,6 +160,76 @@ class MonitoringIT {
             assertEquals(1, read(a, path + "/status").at("/latest/assessment/details/recommendations").size());
             now.updateAndGet(t -> t.plusSeconds(1000));
             assertEquals("STALE", read(a, path + "/status").get("freshness").asString());
+        }
+    }
+
+    @Test void manualChecksAreOwnerScopedTransientAndThrottled() throws Exception {
+        try (var a = new ApiSession(base); var b = new ApiSession(base)) {
+            a.signUp();
+            b.signUp();
+            var path = save(a, true);
+            var other = save(a, false);
+            var check = path + "/check";
+            b.send("POST", check, "", 404);
+            a.send("PATCH", path + "/status", "{\"active\":false}", 200);
+            var before = read(a, path);
+            try (var executor = Executors.newSingleThreadExecutor()) {
+                var response = executor.submit(() -> a.send("POST", check, "", 200));
+                for (int i = 0; i < 100 && provider.findAll(getRequestedFor(urlPathEqualTo(TRIPS))).isEmpty(); i++) {
+                    Thread.sleep(10);
+                }
+                a.send("POST", check, "", 429);
+                var result = response.get();
+                assertEquals("MANUAL", result.get("source").asString());
+                assertEquals(3, result.at("/assessment/journey/delayMinutes").asInt());
+                assertFalse(result.get("connections").isEmpty());
+            }
+            provider.verify(1, getRequestedFor(urlPathEqualTo(TRIPS)).withQueryParam("searchForArrival", equalTo("false")));
+            a.send("POST", other + "/check", "", 429);
+            now.updateAndGet(t -> t.plusSeconds(21));
+            a.send("POST", check, "", 429);
+            a.send("POST", other + "/check", "", 200);
+            now.updateAndGet(t -> t.plusSeconds(40));
+            provider.stubFor(get(urlPathEqualTo(TRIPS)).willReturn(serverError()));
+            var unavailable = a.send("POST", check, "", 200);
+            assertEquals("UNKNOWN", unavailable.at("/assessment/condition").asString());
+            assertEquals(before, read(a, path));
+            for (String endpoint : List.of(path + "/monitoring-results", "/alerts", "/notifications")) {
+                assertEquals(0, read(a, endpoint).get("totalElements").asInt());
+            }
+        }
+    }
+
+    @Test void simulatorUsesRulesAndRollsBackEveryScenario() throws Exception {
+        String run = "/demo/scenarios/";
+        try (var user = new ApiSession(base)) {
+            user.send("GET", "/features", "", 401);
+            user.signUp();
+            assertTrue(read(user, "/features").get("simulator").asBoolean());
+            user.send("POST", run + "UNKNOWN", "", 400);
+            for (var entry : Map.of("DELAY", "DELAY", "CANCELLATION", "CANCELLATION",
+                    "DISRUPTION", "DISRUPTION", "RAIN", "RAIN").entrySet()) {
+                var result = user.send("POST", run + entry.getKey(), "", 200);
+                assertEquals("SIMULATED", result.get("source").asString());
+                assertEquals(entry.getValue(), result.at("/assessment/details/warnings/0/type").asString());
+                assertFalse(result.at("/assessment/details/recommendations").isEmpty());
+                assertEquals("NEW", result.at("/alerts/0/status").asString());
+                assertEquals("NEW", result.at("/notifications/0/transition").asString());
+            }
+            for (String scenario : List.of("NORMAL", "OUTAGE")) {
+                var result = user.send("POST", run + scenario, "", 200);
+                assertEquals(scenario.equals("NORMAL") ? "NORMAL" : "UNKNOWN", result.at("/assessment/condition").asString());
+                assertTrue(result.get("notifications").isEmpty());
+            }
+            var resolved = user.send("POST", run + "RESOLUTION", "", 200);
+            assertEquals("RESOLVED", resolved.at("/alerts/0/status").asString());
+            assertEquals("RESOLVED", resolved.at("/notifications/1/transition").asString());
+            assertEquals(resolved, user.send("POST", run + "RESOLUTION", "", 200));
+            assertEquals(0, provider.getAllServeEvents().size());
+            for (String endpoint : List.of("/commutes", "/alerts", "/notifications")) {
+                assertEquals(0, read(user, endpoint).get("totalElements").asInt());
+            }
+            assertEquals(0, db.queryForObject("SELECT count(*) FROM commutewatch.observations", Integer.class));
         }
     }
 

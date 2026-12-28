@@ -17,6 +17,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -45,7 +46,8 @@ class SecurityConfiguration {
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, SecurityContextRepository contexts, ObjectMapper json,
-                            AccountService accounts) {
+                            AccountService accounts,
+                            @Value("${server.servlet.session.cookie.name:JSESSIONID}") String cookieName) {
         return http
                 .securityContext(context -> context.securityContextRepository(contexts))
                 .requestCache(cache -> cache.disable())
@@ -70,7 +72,7 @@ class SecurityConfiguration {
                         .accessDeniedHandler((req, res, ex) -> problem(json, res, HttpStatus.FORBIDDEN,
                                 "Access denied or invalid CSRF token.")))
                 .logout(logout -> logout.logoutUrl("/api/v1/auth/logout")
-                        .deleteCookies("JSESSIONID")
+                        .deleteCookies(cookieName)
                         .logoutSuccessHandler((req, res, auth) -> res.setStatus(204)))
                 .build();
     }

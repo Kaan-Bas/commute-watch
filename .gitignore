@@ -12,3 +12,7 @@ target/
 .project
 .settings/
 .DS_Store
+# Rijden de Treinen downloads
+services-*.csv
+services-*.csv.gz
+archives/

@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class CommuteWatchApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(CommuteWatchApplication.class, args);
+        var app = SpringApplication.run(CommuteWatchApplication.class, args);
+        if (app.getEnvironment().containsProperty("archive.file")) app.close();
     }
 }

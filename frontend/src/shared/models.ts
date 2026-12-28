@@ -46,6 +46,7 @@ export type Status = {
   freshness: string
   latest: null | {
     assessment: {
+      condition: string
       targetTime: string
       observedAt: string
       journey: null | {
@@ -145,7 +146,7 @@ export type Point = {
 export type Report = {
   from: string
   to: string
-  evidence: 'ESTIMATES'
+  evidence: 'ESTIMATES' | 'ARCHIVE'
   latestObservation: string | null
   metrics: {
     journeys: number
@@ -164,4 +165,17 @@ export type Report = {
   }
   trends: { daily: Point[]; weekdays: Point[] }
   weather: Point[]
+}
+export type Assessment = NonNullable<Status['latest']>['assessment']
+export type Preview = {
+  source: 'MANUAL'
+  assessment: Assessment
+  connections: NonNullable<Assessment['journey']>[]
+}
+export type Coverage = {
+  from: string | null
+  to: string | null
+  days: number
+  stops: number
+  stations: Station[]
 }

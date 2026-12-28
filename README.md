@@ -2,6 +2,31 @@
 
 CommuteWatch is a React and Java 21 application for Dutch rail passengers. It offers public NS station, trip and disruption information. Signed-in passengers can save weekly commutes, monitoring windows and notification preferences. Scheduled checks combine travel advice, disruptions and weather forecasts to produce recommendations, alerts and optional email updates.
 
+## Try the portfolio demo
+
+With Docker Compose 2.24.4+ and Node.js 22 or 24, run this from the repository root.
+
+```sh
+node scripts/demo.mjs
+```
+
+Open [the demo](http://localhost:5174), register and choose **Analytics → Historical routes** or **Scenario lab**. The first run downloads a 33.1 MiB railway archive. Neither view requires an NS subscription. Configure `NS_API_KEY` for live journey planning and **Check commute now**. See the [five-minute demo guide](docs/demo-guide.md) for a walkthrough, manual import and shutdown.
+
+![CommuteWatch dashboard showing a saved Amsterdam to Utrecht schedule and live check button](docs/images/dashboard.png)
+
+| Railway performance | Simulated disruption recovery |
+| --- | --- |
+| [![Direct route analytics with service counts and delay trends](docs/images/archive.png)](docs/images/archive.png) | [![Scenario lab showing the alert lifecycle and two simulated inbox messages](docs/images/scenario-lab.png)](docs/images/scenario-lab.png) |
+
+### Engineering highlights
+
+- One Spring Boot modular monolith, a React client and PostgreSQL. Session cookies and CSRF protection work through same-origin proxies.
+- PostgreSQL coordinates scheduled checks and manual cooldowns. Manual previews reuse NS, Open-Meteo and travel rules without generating alerts or changing personal analytics.
+- The streaming importer writes batches in a file transaction. PostgreSQL matches stops by service identity, direction and timetable date and computes the dashboard aggregates.
+- Controlled inputs exercise the real rule engine, alert lifecycle and in-app notification listener. Each run rolls back before the response reaches the browser.
+
+The sample covers **2–8 November 2026** and contains 449,208 stops across 48,865 services. Source data by [Rijden de Treinen](https://www.rijdendetreinen.nl/open-data/treinarchief), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). CommuteWatch selects dates and fields, joins direct services and computes the displayed metrics. The data files stay outside Git.
+
 ## Start with Docker
 
 Install Docker with Compose v2 and start the engine in Linux container mode. Run commands from the repository root.
@@ -175,11 +200,17 @@ Set these in the ignored `.env` or process environment and restart the backend. 
 
 Enable `inApp` and the desired categories on each commute for immediate inbox updates on alert changes. Email is optional. Set `SMTP_ENABLED=true`, `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_FROM` for an authenticated STARTTLS server, then opt into `email` on the commute. Use trusted test accounts while email addresses remain unverified. Missing configuration leaves email disabled without affecting the inbox. The outbox allows three attempts. `SENT` means SMTP accepted the message. An interrupted attempt can lead to duplicate delivery. See [monitoring design](docs/architecture.md#scheduled-monitoring) for coverage and retention limits.
 
+## Manual commute checks
+
+Use **Check commute now** on the dashboard or a commute page. The authenticated endpoint `POST /api/v1/commutes/{id}/check` requires CSRF and always searches for departures from now, including for paused and arrival-based schedules. The result is a timestamped snapshot. A 20-second account limit and 60-second commute limit protect provider quotas. HTTP 429 includes `Retry-After`.
+
 ## Historical analytics
+
+Switch between **Personal commutes** and **Historical routes** at `/analytics`. For the archive, use `GET /api/v1/analytics/archive/coverage` and `GET /api/v1/analytics/archive?origin=ASD&destination=UT&from=2026-11-02&to=2026-11-08` after signing in. These records describe direct train services and are independent of personal journeys. [Archive methods and limitations](docs/architecture.md#railway-archive) explain the denominators.
 
 Signed-in clients can request `GET /api/v1/analytics/overview`, `GET /api/v1/commutes/{id}/analytics` or `GET /api/v1/commutes/{id}/analytics/trends`. Optional `from` and `to` dates use YYYY-MM-DD and include both endpoints in Europe/Amsterdam. The default is 30 days ending today. The maximum is 366 days.
 
-Only past planned departures with journey identifiers qualify. Counts describe monitored departures. No provider confirms whether a passenger travelled or the actual arrival time. Empty metrics return null when there is no denominator. See [metric definitions and limitations](docs/architecture.md#historical-analytics).
+For personal analytics, only past planned departures with journey identifiers qualify. Counts describe monitored departures. No provider confirms whether a passenger travelled or the actual arrival time. Empty metrics return null when there is no denominator. See [metric definitions and limitations](docs/architecture.md#historical-analytics).
 
 Automatic expiry is **disabled by default**. Explicitly enabling `RETENTION_ENABLED=true` permits hourly deletion of up to `RETENTION_BATCH` observations (default 500, range 1–10000) older than `RETENTION_DAYS` elapsed days (default 365, range 1–36500). Expiry permanently reduces analytics coverage and may remove the latest observation of an inactive commute. It leaves alerts, notifications, accounts and commutes intact.
 

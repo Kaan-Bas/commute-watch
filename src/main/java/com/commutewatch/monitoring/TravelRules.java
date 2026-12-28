@@ -56,6 +56,9 @@ class TravelRules {
                     warnings.add(new Warning(j.key() + ":delay", Source.DELAY, Type.DELAY, WARNING,
                             "Delay exceeds your threshold", "Estimated delay " + j.delayMinutes()
                             + " min exceeds " + commute.delayThresholdMinutes() + " min.", j.key()));
+                    if (commute.schedule().basis() == Schedule.Basis.DEPARTURE) {
+                        advice.add("Allow extra time. The estimated delay exceeds your selected threshold.");
+                    }
                 }
                 if (commute.schedule().basis() == Schedule.Basis.ARRIVAL && j.estimatedArrival() != null
                         && j.estimatedArrival().isAfter(target)) {
@@ -86,6 +89,9 @@ class TravelRules {
                         issue == Type.MAINTENANCE ? "Planned engineering works" : "Disrupted connection",
                         "NS flagged the selected connection. Check the planner before travel.", j.key()));
             }
+        }
+        if (warnings.stream().anyMatch(w -> w.source() == Source.RAIL)) {
+            advice.add("Check the affected section before departure and allow time for changes.");
         }
         weather(weather.origin(), true, reliable, warnings, advice, limits);
         weather(weather.destination(), false, reliable, warnings, advice, limits);
