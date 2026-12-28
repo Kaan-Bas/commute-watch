@@ -1,3 +1,4 @@
+import { RoutePerformance } from '../analytics/Archive'
 import { useState, useEffect } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -385,7 +386,7 @@ export function Detail() {
           </section>
           <ActiveAlerts id={id} />
           <div className="bar">
-            <h2>Last 30 days</h2>
+            <h2>Personal monitoring · Last 30 days</h2>
             <Link className="link" to={'/analytics?commute=' + id}>
               Analytics <ArrowRight />
             </Link>
@@ -404,6 +405,7 @@ export function Detail() {
           <PreferenceForm key={id} id={id} />
         </div>
       </div>
+      <RoutePerformance pair={[c.origin, c.destination]} />
       <ErrorBox error={remove.error} />
       <button
         className="btn danger self-start"

@@ -92,6 +92,8 @@ class CommuteWatchApplicationIT {
             client.send("POST", "/demo/scenarios/DELAY", "", 404);
             var coverage = client.send("GET", "/analytics/archive/coverage", "", 200);
             assertEquals(2, coverage.get("days").asInt());
+            var reverse = url.replace("origin=asd&destination=UT", "origin=UT&destination=ASD");
+            assertEquals(0, client.send("GET", reverse, "", 200).at("/metrics/journeys").asInt());
             assertEquals("2026-01-01", coverage.get("from").asString());
             assertEquals("2027-01-02", coverage.get("to").asString());
             assertEquals(1002, coverage.get("stops").asInt());

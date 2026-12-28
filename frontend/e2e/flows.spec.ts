@@ -275,7 +275,7 @@ test('explores historical services and a simulated outage without a saved commut
   await expect(page.getByText(/1,234,567 imported stops/)).toBeVisible()
   const start = page.getByLabel('Start date')
   const end = page.getByLabel('End date')
-  await expect(start).toHaveValue('2025-10-05')
+  await expect(start).toHaveValue('2026-09-01')
   await expect(end).toHaveValue('2026-11-08')
   for (const field of [start, end]) {
     await expect(field).toHaveAttribute('min', '2025-10-05')
@@ -299,4 +299,108 @@ test('explores historical services and a simulated outage without a saved commut
   await expect(page.getByText('Travel advice unavailable or incomplete.')).toBeVisible()
   await page.getByText('Reset').click()
   await expect(page.getByText('Simulated inbox')).toHaveCount(0)
+})
+
+test('direct service history follows station selection and is shared with commute details', async ({
+  page,
+}) => {
+  await auth(page, false)
+  const requests: string[] = []
+  await page.route('**/analytics/archive?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    requests.push(params.toString())
+    const reverse = params.get('origin') === 'UT'
+    const sample = { journeys: 6, samples: 6, averageDelay: 1.5, onTime: 3, late: 3, overFive: 0 }
+    return route.fulfill({
+      json: {
+        evidence: 'ARCHIVE',
+        from: params.get('from'),
+        to: params.get('to'),
+        metrics: {
+          journeys: 12,
+          delaySamples: 12,
+          averageDelay: reverse ? 2 : 1.5,
+          maximumDelay: 3,
+          onTimePercent: 50,
+          cancellations: 0,
+          cancellationSamples: 12,
+          cancellationPercent: reverse ? null : 0,
+          reliabilityPercent: 100,
+          reliabilitySamples: 12,
+        },
+        trends: {
+          daily: [
+            { ...sample, label: '2026-09-01' },
+            { ...sample, label: '2026-09-02' },
+          ],
+          weekdays: [
+            { ...sample, label: '2' },
+            { ...sample, label: '3' },
+          ],
+        },
+      },
+    })
+  })
+  await go(page, '/planner')
+  await stations(page)
+  const section = page.getByRole('region', { name: 'Historical route performance' })
+  await expect(section.locator('.tile strong')).toHaveText(['1.5 min', '50%', '0%'])
+  await expect(section.locator('.chart')).toHaveCount(0)
+  expect(requests).toEqual(['origin=ASD&destination=UT&from=2026-09-01&to=2026-11-08'])
+  const swap = page.getByRole('button', { name: 'Swap stations' })
+  await swap.click()
+  await expect(section.locator('.tile strong')).toHaveText(['2 min', '50%', '—'])
+  await swap.click()
+  await expect(section.locator('.tile strong').first()).toHaveText('1.5 min')
+  await page.getByText('Save as recurring commute').click()
+  await page.getByLabel('Commute name').fill('Office')
+  await page.getByText('Save commute').click()
+  await expect(section.getByText('Train services')).toBeVisible()
+  await expect(section.getByText('1.5 min', { exact: true })).toBeVisible()
+  await expect(section.locator('.chart .recharts-line-dot')).toHaveCount(2)
+  await expect(section.locator('.chart .recharts-bar-rectangle').first()).toBeVisible()
+  const charts = await section
+    .locator('.chart')
+    .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top))
+  expect(Math.abs(charts[1] - charts[0]) < 5).toBe(page.viewportSize()!.width > 760)
+})
+
+test('short archive and failed history do not block live planning', async ({ page }) => {
+  await auth(page, false)
+  await page.route('**/analytics/archive/coverage', (route) =>
+    route.fulfill({
+      json: {
+        days: 2,
+        stops: 250,
+        from: '2025-12-31',
+        to: '2026-01-01',
+        stations: [origin, destination],
+      },
+    }),
+  )
+  await page.route('**/trips?*', (route) => route.fulfill({ json: [] }))
+  await page.route('**/analytics/archive?*', (route) => route.fulfill({ status: 503, json: {} }))
+  await go(page, '/planner')
+  const history = page.waitForRequest(/archive\?.*from=2025-12-31&to=2026-01-01/)
+  await stations(page)
+  await history
+  await page.getByText('Find journeys').click()
+  await expect(page.getByText('No connections returned')).toBeVisible()
+  await expect(page.getByText(/Historical route statistics are temporarily unavailable/)).toBeVisible()
+})
+
+test('an empty archive never requests a route report', async ({ page }) => {
+  await auth(page, false)
+  await page.route('**/analytics/archive/coverage', (route) =>
+    route.fulfill({ json: { days: 0, stops: 0, from: null, to: null, stations: [] } }),
+  )
+  const requests: string[] = []
+  page.on('request', (req) => {
+    if (req.url().includes('/analytics/archive?')) requests.push(req.url())
+  })
+  await go(page, '/planner')
+  await stations(page)
+  await expect(page.getByText('No railway archive loaded.')).toBeVisible()
+  await expect(page.locator('.tiles')).toHaveCount(0)
+  expect(requests).toEqual([])
 })

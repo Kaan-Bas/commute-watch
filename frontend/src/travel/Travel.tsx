@@ -1,3 +1,4 @@
+import { RoutePerformance } from '../analytics/Archive'
 import { useState, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -154,6 +155,7 @@ export function Planner() {
           Save as recurring commute
         </Link>
       )}
+      {!pairError(pair) && <RoutePerformance pair={pair} compact />}
       {path &&
         (q.isFetching ? (
           <Loading />
